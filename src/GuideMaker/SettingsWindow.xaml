@@ -239,6 +239,30 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ============ Updates ============ -->
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Updates"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingTitle}" Text="Check for updates when Guide Maker starts"/>
+                                <TextBlock Style="{StaticResource Hint}" Text="Once a day, Guide Maker asks GitHub whether there's a newer version and tells you if there is. Nothing is installed unless you click Update now."/>
+                            </StackPanel>
+                            <CheckBox x:Name="UpdatesBox" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="16,0,0,0"
+                                      AutomationProperties.Name="Check for updates when Guide Maker starts"/>
+                        </Grid>
+                        <Border Style="{StaticResource Divider}"/>
+                        <StackPanel Margin="16,13">
+                            <TextBlock x:Name="VersionText" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock x:Name="LastCheckText" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock x:Name="SettingsFileText" Style="{StaticResource Hint}" Margin="2,0,0,14"/>
             </StackPanel>
         </ScrollViewer>

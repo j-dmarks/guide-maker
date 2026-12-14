@@ -1,0 +1,59 @@
+# Builds GuideMaker.exe and publishes it as a GitHub release whenever a version tag is pushed:
+#
+#   1. Change <Version> in src/GuideMaker/GuideMaker.csproj and add a section for it to CHANGELOG.md.
+#   2. Commit and push.
+#   3. git tag v1.0.1
+#      git push origin v1.0.1
+#
+# Copies of Guide Maker check the latest release once a day and offer to update themselves.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Check the tag matches the version in GuideMaker.csproj
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content src/GuideMaker/GuideMaker.csproj
+          $version = @($proj.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          if ("v$version" -ne $env:TAG) {
+            throw "The tag is $env:TAG but GuideMaker.csproj says <Version>$version</Version>. Make them match, then delete and push the tag again."
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build GuideMaker.exe
+        run: dotnet publish src/GuideMaker -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+
+      - name: Take the release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $text = Get-Content CHANGELOG.md -Raw
+          $pattern = '(?ms)^##[ \t]+v?' + [regex]::Escape($env:VERSION) + '[ \t]*\r?$(.*?)(?=^##[ \t]|\z)'
+          $m = [regex]::Match($text, $pattern)
+          $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { '' }
+          Set-Content release-notes.md $notes -Encoding utf8NoBOM
+          if (-not $notes) { Write-Warning "CHANGELOG.md has no '## $env:VERSION' section, so GitHub will write the notes." }
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = if ((Get-Item release-notes.md).Length -gt 0) { @('--notes-file', 'release-notes.md') } else { @('--generate-notes') }
+          gh release create $env:TAG publish/GuideMaker.exe --title "Guide Maker $env:VERSION" @notes

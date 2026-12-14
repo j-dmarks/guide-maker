@@ -58,6 +58,30 @@
                 </Button>
 
                 <!-- Right-hand side, docked from the right edge inwards -->
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE897;" Width="34" Height="32" MinHeight="32" Margin="2,0,0,0"
+                        FontSize="16" Click="DropDown_Click" AutomationProperties.Name="Help" ToolTip="Help, updates and the version (F1 for help)">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="How to use Guide Maker" InputGestureText="F1" Click="Help_Click">
+                                <MenuItem.Icon><TextBlock Text="&#xE897;"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Keyboard shortcuts" Click="Shortcuts_Click">
+                                <MenuItem.Icon><TextBlock Text="&#xE765;"/></MenuItem.Icon>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem Header="Check for updates..." Click="CheckUpdates_Click">
+                                <MenuItem.Icon><TextBlock Text="&#xE895;"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Release notes" Click="ReleaseNotes_Click" ToolTip="What changed in each version (opens GitHub)">
+                                <MenuItem.Icon><TextBlock Text="&#xE8A7;"/></MenuItem.Icon>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem Header="About Guide Maker" Click="About_Click">
+                                <MenuItem.Icon><TextBlock Text="&#xE946;"/></MenuItem.Icon>
+                            </MenuItem>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE713;" Width="34" Height="32" MinHeight="32" Margin="6,0,0,0"
                         FontSize="16" Click="Settings_Click" AutomationProperties.Name="Settings" ToolTip="Settings (Ctrl+,)"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Margin="0" Click="Copy_Click" AutomationProperties.Name="Copy all"
@@ -92,6 +116,20 @@
                         <TextBlock Text="Copy for web email" Tag="label"/>
                     </StackPanel>
                 </Button>
+            </DockPanel>
+        </Border>
+
+        <!-- "A new version is available" / "restart to finish updating" -->
+        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource AccentSoft}"
+                BorderBrush="#F6D8BC" BorderThickness="0,0,0,1" Padding="18,6,10,6">
+            <DockPanel>
+                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource AccentStrong}"
+                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Click="HideBanner_Click"
+                        ToolTip="Hide this message" AutomationProperties.Name="Hide the update message"/>
+                <Button x:Name="BannerButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" MinHeight="28" Margin="12,0,4,0"
+                        Click="BannerButton_Click"/>
+                <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
 
@@ -372,6 +410,8 @@
                     <Button Style="{StaticResource ToolButton}" Click="Open_Click" Margin="0" MinHeight="36" Content="Open a saved guide"
                             AutomationProperties.Name="Open a saved guide"/>
                 </StackPanel>
+                <Button Style="{StaticResource LinkButton}" Content="New to Guide Maker? See how it works" HorizontalAlignment="Center"
+                        Margin="0,18,0,0" Click="Help_Click" AutomationProperties.Name="See how Guide Maker works"/>
             </StackPanel>
         </Grid>
     </DockPanel>

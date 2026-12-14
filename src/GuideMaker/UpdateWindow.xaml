@@ -1,0 +1,51 @@
+<Window x:Class="GuideMaker.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
+        Title="Guide Maker updates" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Surface}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource WindowBg}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="20,12">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="PageButton" Style="{StaticResource LinkButton}" Content="Open the releases page" VerticalAlignment="Center"
+                        Click="Page_Click" AutomationProperties.Name="Open the releases page"/>
+                <Button x:Name="PrimaryButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Margin="0" MinWidth="110"
+                        IsDefault="True" Click="Primary_Click"/>
+                <Button x:Name="SecondaryButton" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" MinWidth="90"
+                        Click="Secondary_Click"/>
+            </DockPanel>
+        </Border>
+
+        <StackPanel Margin="24,22,24,20">
+            <DockPanel>
+                <Border Width="44" Height="44" CornerRadius="22" Background="{StaticResource AccentSoft}" VerticalAlignment="Top" Margin="0,0,14,0">
+                    <TextBlock x:Name="IconText" Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="19"
+                               Foreground="{StaticResource AccentStrong}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HeadingText" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="SubText" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Release notes -->
+            <StackPanel x:Name="NotesPanel" Margin="0,18,0,0">
+                <TextBlock Text="What's new" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <Border Background="{StaticResource NoteBg}" BorderBrush="{StaticResource NoteBorder}" BorderThickness="1" CornerRadius="8">
+                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <TextBlock x:Name="NotesText" TextWrapping="Wrap" LineHeight="20" Margin="14,10"/>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <!-- Download progress -->
+            <StackPanel x:Name="ProgressPanel" Margin="0,20,0,2">
+                <ProgressBar x:Name="DownloadProgress" Minimum="0" Maximum="1"/>
+                <TextBlock x:Name="ProgressText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,7,0,0"/>
+            </StackPanel>
+
+            <TextBlock x:Name="MessageText" TextWrapping="Wrap" LineHeight="20" Margin="0,16,0,0"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

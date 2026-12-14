@@ -32,6 +32,10 @@ public sealed class AppSettings
     public string? PdfFooter { get; set; }
     public AfterExport AfterExport { get; set; } = AfterExport.Ask;
 
+    /// <summary>Ask GitHub for a newer version when the app starts (at most once a day).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+
     public const string DefaultHighlight = "#FF7A00";
     public const string NoHighlight = "None";
 

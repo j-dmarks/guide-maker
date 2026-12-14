@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using GuideMaker.Settings;
 using GuideMaker.Ui;
+using GuideMaker.Updates;
 using Microsoft.Win32;
 
 namespace GuideMaker;
@@ -45,6 +46,17 @@ public partial class SettingsWindow : Window
         ShowValues(_settings);
         UpdateAssociation();
         SettingsFileText.Text = $"Settings are saved for your Windows account in {AppSettings.FilePath}";
+        VersionText.Text = $"Guide Maker {UpdateService.Format(UpdateService.CurrentVersion)}";
+        LastCheckText.Text = (current.LastUpdateCheck is { } t ? $"Last checked for updates {When(t.ToLocalTime())}. " : "") +
+                             "To check now, click the ? button on the toolbar, then Check for updates.";
+    }
+
+    private static string When(DateTimeOffset t)
+    {
+        var day = t.Date;
+        if (day == DateTime.Today) return $"today at {t:t}";
+        if (day == DateTime.Today.AddDays(-1)) return $"yesterday at {t:t}";
+        return $"on {t:d MMMM yyyy}";
     }
 
     private void ShowValues(AppSettings s)
@@ -60,6 +72,7 @@ public partial class SettingsWindow : Window
         PageSizeBox.SelectedIndex = s.PdfA4 ? 1 : 0;
         FooterBox.Text = s.PdfFooter ?? "";
         AfterExportBox.SelectedIndex = (int)s.AfterExport;
+        UpdatesBox.IsChecked = s.CheckForUpdates;
     }
 
     private void ReadValues(AppSettings s)
@@ -74,6 +87,7 @@ public partial class SettingsWindow : Window
         s.PdfA4 = PageSizeBox.SelectedIndex == 1;
         s.PdfFooter = string.IsNullOrWhiteSpace(FooterBox.Text) ? null : FooterBox.Text.Trim();
         s.AfterExport = (AfterExport)Math.Max(0, AfterExportBox.SelectedIndex);
+        s.CheckForUpdates = UpdatesBox.IsChecked == true;
     }
 
     private static string? Clean(string text)

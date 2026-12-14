@@ -13,6 +13,7 @@ using GuideMaker.Export;
 using GuideMaker.Models;
 using GuideMaker.Settings;
 using GuideMaker.Ui;
+using GuideMaker.Updates;
 using Microsoft.Win32;
 
 namespace GuideMaker;
@@ -40,6 +41,117 @@ public partial class MainWindow : Window
         var args = Environment.GetCommandLineArgs();
         if (args.Length > 1 && File.Exists(args[1])) OpenFile(args[1]);
         else if (_settings.ReopenLastGuide && _settings.LastGuidePath is { } last && File.Exists(last)) OpenFile(last);
+
+        // Once the window is up, so it doesn't slow down starting.
+        ContentRendered += async (_, _) => await StartupUpdateCheckAsync();
+    }
+
+    // ---------------- Help and updates ----------------
+
+    private ReleaseInfo? _bannerRelease;
+    private bool _bannerInstalled;
+    private bool _startupCheckDone;
+    private bool _restartAfterClose;
+
+    private void Help_Click(object sender, RoutedEventArgs e) => HelpWindow.ShowHelp();
+    private void Shortcuts_Click(object sender, RoutedEventArgs e) => HelpWindow.ShowHelp("shortcuts");
+    private void About_Click(object sender, RoutedEventArgs e) => HelpWindow.ShowHelp("about");
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) => CheckForUpdates();
+    private void ReleaseNotes_Click(object sender, RoutedEventArgs e) => OpenUrl(UpdateService.ReleasesPage);
+
+    private void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Couldn't open the web page", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    /// <summary>At most once a day (setting on by default): ask GitHub for a newer version and say so in a bar.</summary>
+    private async Task StartupUpdateCheckAsync()
+    {
+        if (_startupCheckDone) return;
+        _startupCheckDone = true;
+        _ = Task.Run(() => UpdateService.CleanUp()); // the old exe left behind by an earlier update
+        if (!_settings.CheckForUpdates) return;
+        if (_settings.LastUpdateCheck is { } last && DateTimeOffset.Now - last < TimeSpan.FromHours(20)) return;
+        try
+        {
+            var latest = await UpdateService.GetLatestAsync();
+            _settings.LastUpdateCheck = DateTimeOffset.Now;
+            _settings.Save();
+            if (latest is not null && UpdateService.IsNewer(latest)) ShowAvailableBanner(latest);
+        }
+        catch { /* offline, or GitHub is busy: try again next time */ }
+    }
+
+    /// <summary>Opens the update window: checks GitHub, or shows a release the startup check already found.</summary>
+    public void CheckForUpdates(Window? owner = null, ReleaseInfo? known = null)
+    {
+        if (_recorder.IsRecording) return;
+        var dlg = new UpdateWindow(known) { Owner = owner ?? this };
+        dlg.ShowDialog();
+        if (dlg.Checked)
+        {
+            _settings.LastUpdateCheck = DateTimeOffset.Now;
+            _settings.Save();
+        }
+        if (dlg.Installed is { } installed) ShowInstalledBanner(installed);
+        else if (dlg.Available is { } available) ShowAvailableBanner(available);
+        else if (dlg.Checked) UpdateBanner.Visibility = Visibility.Collapsed; // up to date
+        if (dlg.RestartRequested) RestartIntoNewVersion();
+    }
+
+    private void ShowAvailableBanner(ReleaseInfo release)
+    {
+        _bannerRelease = release;
+        _bannerInstalled = false;
+        BannerText.Text = $"Guide Maker {UpdateService.Format(release.Version)} is available. " +
+                          $"You have {UpdateService.Format(UpdateService.CurrentVersion)}.";
+        BannerButton.Content = "Update...";
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    private void ShowInstalledBanner(ReleaseInfo release)
+    {
+        _bannerRelease = release;
+        _bannerInstalled = true;
+        BannerText.Text = $"Guide Maker {UpdateService.Format(release.Version)} is installed. Restart Guide Maker to start using it.";
+        BannerButton.Content = "Restart now";
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    private void BannerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bannerInstalled) RestartIntoNewVersion();
+        else CheckForUpdates(known: _bannerRelease);
+    }
+
+    private void HideBanner_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+
+    /// <summary>
+    /// Closes as usual (asking to save changes first) and starts the newly installed exe, which reopens the
+    /// guide if it has been saved.
+    /// </summary>
+    private void RestartIntoNewVersion()
+    {
+        if (UpdateService.InstallTarget is null) return;
+        _restartAfterClose = true;
+        Close();
+    }
+
+    private void StartNewVersion()
+    {
+        if (UpdateService.InstallTarget is not { } exe) return;
+        try
+        {
+            var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+            if (_guide.FilePath is { } path && File.Exists(path)) start.ArgumentList.Add(path);
+            Process.Start(start);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"The new version is installed, but it couldn't be started: {ex.Message}\n\nOpen Guide Maker again to use it.",
+                "Guide Maker", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     // ---------------- Toolbar ----------------
@@ -412,6 +524,11 @@ public partial class MainWindow : Window
             OpenSettings();
             e.Handled = true;
         }
+        else if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            HelpWindow.ShowHelp();
+            e.Handled = true;
+        }
         else if (ctrl && !shift && e.Key == Key.A && !inText)
         {
             StepsList.SelectAll();
@@ -666,7 +783,12 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         if (_recorder.IsRecording) StopRecording();
-        if (!ConfirmDiscard()) { e.Cancel = true; return; }
+        if (!ConfirmDiscard())
+        {
+            e.Cancel = true;
+            _restartAfterClose = false;
+            return;
+        }
         base.OnClosing(e);
     }
 
@@ -675,6 +797,7 @@ public partial class MainWindow : Window
         _recorder.Dispose();
         _bar?.Close();
         base.OnClosed(e);
+        if (_restartAfterClose) StartNewVersion();
         Application.Current.Shutdown();
     }
 }

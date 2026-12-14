@@ -18,9 +18,37 @@ To make a standalone exe to give to colleagues (nothing else needs installing on
 dotnet publish src\GuideMaker -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 ```
 
-Copy everything in `publish` (the exe and its five DLLs) to where people will run it. The exe is compressed
-(about 58 MB), which matters when it is run from a network share: an uncompressed exe took about 18 seconds to
-open from one, the compressed exe about 1.5 seconds. Running it from a local folder is quicker still.
+This makes one file, `publish\GuideMaker.exe` (about 62 MB). Copy it to where people will run it: nothing else
+is needed. WPF's native DLLs are inside it and are unpacked to `%TEMP%\.net\GuideMaker` the first time each
+version runs. The exe is compressed, which matters when it is run from a network share: an uncompressed exe took
+about 18 seconds to open from one, the compressed exe about 1.5 seconds. Running it from a local folder is
+quicker still.
+
+## Releasing a new version
+
+The version number is `<Version>` in `src\GuideMaker\GuideMaker.csproj` (major.minor.patch, e.g. 1.0.1 for a fix,
+1.1.0 for new features). Copies of Guide Maker check GitHub for the latest release once a day and offer to update
+themselves, so releasing is how an update reaches people:
+
+1. Change `<Version>`, and add a `## 1.0.1` section at the top of [CHANGELOG.md](CHANGELOG.md). That text becomes
+   the release notes, which people see under "What's new" when they're offered the update.
+2. Commit and push.
+3. Tag the commit and push the tag:
+
+   ```powershell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+
+GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) then builds `GuideMaker.exe` and
+publishes it as the release, in about 3 minutes (see the repository's **Actions** tab). It stops without releasing if
+the tag doesn't match `<Version>`.
+
+The update check reads `https://api.github.com/repos/j-dmarks/guide-maker/releases/latest` without signing in, so
+the repository must be public. Updating downloads the release's `GuideMaker.exe` next to the running exe, checks it
+(size, GitHub's SHA-256, and that the file says it's Guide Maker at that version), renames the running exe to
+`GuideMaker.exe.1.old` and puts the new one in its place. Windows allows renaming a running exe, so this works while
+other people have it open from a shared folder. The `.old` file is deleted at a later start, once nobody is using it.
 
 ## Using it
 
@@ -35,9 +63,11 @@ open from one, the compressed exe about 1.5 seconds. Running it from a local fol
 | Crop | Click the crop button on a step (or double-click its screenshot). Drag to choose the area to keep, drag inside the box to move it, drag the handles to resize. **Focus on click** (F) zooms to the highlighted control. Cropping keeps the original, so you can change it or **Restore original** later, even after saving and reopening. Copy, PDF and HTML use the cropped image. |
 | Copy all | **Copy all** (or Ctrl+Shift+C, or Ctrl+C when not editing text) puts the whole guide on the clipboard as HTML + RTF + text. Paste into desktop Outlook, Word or OneNote. |
 | Web email | **Copy for web email** embeds images inside the HTML, for Gmail, Outlook on the web and the new Outlook. |
-| PDF / HTML | **Export** → **PDF document...** (Letter, page numbers) or **Web page (HTML)...** (one self-contained file). |
+| PDF / HTML | **Export** → **PDF document...** (Letter or A4, page numbers) or **Web page (HTML)...** (one self-contained file). |
 | Save | **Save...** writes a `.guide` file (a zip with the steps and screenshots) to edit later. |
 | Settings | The gear button (or Ctrl+,). **Guide folder**: where Open and Save start. **Export folder**: where PDFs and web pages go (empty: next to the guide). **Open the last guide** at startup. **Open .guide files by double-clicking**: sets up the file type for your Windows account (no admin needed) and gives the files the app's icon. **Screenshots** / **Web page only** defaults (the toolbar choices are remembered too). **Minimize while recording**. **Click highlight** colour, or none. **PDF page size** (Letter or A4) and a **PDF footer** line such as your company name and support number. **After exporting**: ask, open the file, show it in File Explorer, or do nothing. Settings are kept per Windows user in `%APPDATA%\GuideMaker\settings.json`, so everyone running the shared exe has their own. |
+| Help | The **?** button: **How to use Guide Maker** (F1), **Keyboard shortcuts**, **Check for updates...**, **Release notes** (GitHub) and **About** (the version). |
+| Updates | Once a day at startup (Settings → **Check for updates when Guide Maker starts**, on by default), a bar says when a newer version is on GitHub. **Update...** shows what's new; **Update now** downloads and installs it; **Restart now** starts it. Nothing is installed without asking. If you can't change files in the exe's folder, it offers the download page instead. |
 
 ## How it works
 
@@ -50,7 +80,9 @@ open from one, the compressed exe about 1.5 seconds. Running it from a local fol
 - **Troubleshooting a description:** every recording writes `%TEMP%\GuideMaker\describe.log` (overwritten on the next recording), showing for each step what UI Automation returned and how the sentence was chosen. It contains on-screen text, so check it before sharing.
 - `Export/` – clipboard (CF_HTML + RTF with embedded PNGs), PDF (MigraDoc), HTML.
 - `Settings/AppSettings.cs` – the settings file; `Settings/FileAssociation.cs` – the .guide file type (HKEY_CURRENT_USER\Software\Classes); `SettingsWindow.xaml` – the settings page.
-- `Themes/Theme.xaml` – the app's colours, fonts and control styles (buttons, switch, drop-down, menus, tooltips, scroll bars).
+- `Updates/UpdateService.cs` – the version, asking GitHub for the latest release, downloading, checking and swapping the exe; `UpdateWindow.xaml` – what's new, progress, restart.
+- `HelpWindow.xaml` – the help, written in `Help/Help.md` (a small subset of Markdown, built into the exe). Edit that file to change the help.
+- `Themes/Theme.xaml` – the app's colours, fonts and control styles (buttons, switch, drop-down, menus, tooltips, scroll bars, progress bar).
   `Ui/TitleBar.cs` colours the Windows 11 title bar to match (white for the main window, dark for the crop window).
 
 ## Notes
