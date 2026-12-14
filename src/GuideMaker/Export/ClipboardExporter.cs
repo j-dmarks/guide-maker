@@ -1,8 +1,9 @@
 using System.IO;
 using System.Text;
 using System.Windows;
+using GuideMaker.Models;
 
-namespace GuideRecorder.Export;
+namespace GuideMaker.Export;
 
 /// <summary>
 /// Puts the whole guide on the clipboard as HTML + RTF + plain text, so it can be pasted
@@ -23,7 +24,21 @@ public static class ClipboardExporter
     {
         var sb = new StringBuilder();
         sb.AppendLine(guide.Title).AppendLine();
-        foreach (var s in guide.Steps) sb.AppendLine($"Step {s.Number}. {s.Description}");
+        foreach (var s in guide.Steps)
+        {
+            switch (s.Kind)
+            {
+                case StepKind.Heading:
+                    sb.AppendLine().AppendLine(s.Description).AppendLine(new string('-', Math.Min(60, Math.Max(3, s.Description.Length))));
+                    break;
+                case StepKind.Note:
+                    sb.AppendLine(s.Description.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
+                    break;
+                default:
+                    sb.AppendLine($"Step {s.Number}. {s.Description}");
+                    break;
+            }
+        }
         return sb.ToString();
     }
 
@@ -50,7 +65,14 @@ public static class ClipboardExporter
 
         foreach (var step in guide.Steps)
         {
-            sb.Append(@"{\pard\sb240\sa120\keepn\b Step ").Append(step.Number).Append(@".\b0  ");
+            if (step.Kind == StepKind.Heading)
+            {
+                sb.Append(@"{\pard\sb400\sa120\keepn\b\fs28 ").Append(Esc(step.Description)).Append(@"\par}");
+                continue;
+            }
+            sb.Append(step.Kind == StepKind.Note
+                ? @"{\pard\sb200\sa120 "
+                : @"{\pard\sb240\sa120\keepn\b Step " + step.Number + @".\b0  ");
             foreach (var run in ExportCommon.Runs(step.Description))
                 sb.Append(run.Bold ? @"\b " + Esc(run.Text) + @"\b0 " : Esc(run.Text));
             sb.Append(@"\par}");

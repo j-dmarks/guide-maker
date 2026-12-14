@@ -1,17 +1,20 @@
 using System.IO;
-using GuideRecorder.Models;
+using GuideMaker.Models;
 
-namespace GuideRecorder.Export;
+namespace GuideMaker.Export;
 
 /// <summary>A run of description text; quoted names ("Save") are shown in bold in every export.</summary>
 public readonly record struct TextRun(string Text, bool Bold);
 
 /// <summary>Plain data snapshot of a guide so exports can run off the UI thread.</summary>
-public sealed record ExportStep(int Number, string Description, string? ImagePath);
+public sealed record ExportStep(int Number, string Description, string? ImagePath, StepKind Kind = StepKind.Step);
 public sealed record ExportGuide(string Title, IReadOnlyList<ExportStep> Steps)
 {
     public static ExportGuide From(Guide g) =>
-        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.ImagePath)).ToList());
+        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.ImagePath, s.Kind)).ToList());
+
+    public int StepCount => Steps.Count(s => s.Kind == StepKind.Step);
+    public int SectionCount => Steps.Count(s => s.Kind == StepKind.Heading);
 }
 
 public static class ExportCommon

@@ -1,34 +1,121 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
-using GuideRecorder.Capture;
-using GuideRecorder.Export;
-using GuideRecorder.Models;
+using GuideMaker.Capture;
+using GuideMaker.Export;
+using GuideMaker.Models;
+using GuideMaker.Settings;
+using GuideMaker.Ui;
 using Microsoft.Win32;
 
-namespace GuideRecorder;
+namespace GuideMaker;
 
 public partial class MainWindow : Window
 {
     private Guide _guide = null!;
     private readonly Recorder _recorder;
     private RecordingBar? _bar;
+    private AppSettings _settings = AppSettings.Load();
+    private bool _ready; // false while the toolbar is being set up, so that doesn't count as the user changing it
 
     public MainWindow()
     {
         InitializeComponent();
+        TitleBar.Apply(this, Colors.White, Color.FromRgb(0x1B, 0x1F, 0x24));
         _recorder = new Recorder(Dispatcher);
         _recorder.StepCaptured += _ => UpdateBar();
+        ShowRecordingChoices();
+        _ready = true;
         LoadGuide(new Guide());
 
-        // Open a .guide file passed on the command line (e.g. double-clicked in Explorer).
+        // Open a .guide file passed on the command line (e.g. double-clicked in Explorer),
+        // otherwise the last guide if that setting is on.
         var args = Environment.GetCommandLineArgs();
         if (args.Length > 1 && File.Exists(args[1])) OpenFile(args[1]);
+        else if (_settings.ReopenLastGuide && _settings.LastGuidePath is { } last && File.Exists(last)) OpenFile(last);
     }
+
+    // ---------------- Toolbar ----------------
+
+    private double _toolbarFullWidth;
+
+    /// <summary>
+    /// When the window is too narrow for the whole toolbar, New / Open / Save / Copy for web email show
+    /// just their icons (their tooltips still say what they do) instead of overlapping the buttons on the right.
+    /// </summary>
+    private void Toolbar_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var labels = Toolbar.Children.OfType<Button>()
+            .Select(b => b.Content).OfType<StackPanel>()
+            .SelectMany(p => p.Children.OfType<TextBlock>().Where(t => "label".Equals(t.Tag)).Select(t => (Panel: p, Label: t)))
+            .ToList();
+        if (_toolbarFullWidth == 0)
+        {
+            if (labels.Any(x => x.Label.Visibility != Visibility.Visible)) return;
+            _toolbarFullWidth = Toolbar.Children.OfType<FrameworkElement>().Sum(c => c.DesiredSize.Width);
+        }
+        bool compact = Toolbar.ActualWidth < _toolbarFullWidth + 4;
+        foreach (var (panel, label) in labels)
+        {
+            label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            if (panel.Children[0] is TextBlock glyph) glyph.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 8, 0);
+        }
+    }
+
+    // ---------------- Settings ----------------
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void OpenSettings()
+    {
+        if (_recorder.IsRecording) return;
+        var dlg = new SettingsWindow(_settings, Environment.ProcessPath) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        _settings = dlg.Result;
+        ShowRecordingChoices();
+        SetStatus(_settings.Save() ? "Settings saved." : $"Settings changed, but they could not be saved to {AppSettings.FilePath}.");
+    }
+
+    /// <summary>Puts the saved capture choices on the toolbar.</summary>
+    private void ShowRecordingChoices()
+    {
+        bool was = _ready;
+        _ready = false;
+        CaptureModeBox.SelectedIndex = _settings.CaptureFullScreen ? 1 : 0;
+        PageOnlyBox.IsChecked = _settings.WebPageOnly;
+        PageOnlyBox.IsEnabled = CaptureModeBox.SelectedIndex == 0;
+        _ready = was;
+    }
+
+    private void PageOnly_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.WebPageOnly = PageOnlyBox.IsChecked == true;
+        _settings.Save();
+    }
+
+    private void RememberGuide(string path)
+    {
+        _settings.LastGuidePath = path;
+        _settings.Save();
+    }
+
+    /// <summary>Folder the Save and Open dialogs start in, or null to let Windows choose.</summary>
+    private string? GuideFolder() => AppSettings.Usable(_settings.GuideFolder);
+
+    /// <summary>Folder of the open guide if it has been saved, otherwise the guide folder.</summary>
+    private string? CurrentGuideFolder() =>
+        AppSettings.Usable(_guide.FilePath is { } f ? Path.GetDirectoryName(f) : null) ?? GuideFolder();
+
+    /// <summary>Folder the export dialogs start in.</summary>
+    private string? ExportFolder() => AppSettings.Usable(_settings.ExportFolder) ?? CurrentGuideFolder();
 
     private void LoadGuide(Guide guide)
     {
@@ -56,13 +143,23 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(Step.Description) && sender is Step { IsPending: false }) _guide.IsDirty = true;
     }
 
-    private void UpdateEmptyState() =>
+    private void UpdateEmptyState()
+    {
         EmptyState.Visibility = _guide.Steps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // "2 sections · 14 steps" under the title.
+        int steps = _guide.StepCount;
+        int sections = _guide.Steps.Count(s => s.Kind == StepKind.Heading);
+        var parts = new List<string>();
+        if (sections > 0) parts.Add(sections == 1 ? "1 section" : $"{sections} sections");
+        parts.Add(steps == 1 ? "1 step" : $"{steps} steps");
+        SummaryText.Text = _guide.Steps.Count == 0 ? "No steps yet" : string.Join("  ·  ", parts);
+    }
 
     private void UpdateTitle()
     {
         string name = _guide.FilePath is null ? "Untitled" : Path.GetFileNameWithoutExtension(_guide.FilePath);
-        Title = $"{name}{(_guide.IsDirty ? " *" : "")} - Guide Recorder";
+        Title = $"{name}{(_guide.IsDirty ? " *" : "")} - Guide Maker";
     }
 
     private void SetStatus(string text) => StatusText.Text = text;
@@ -74,6 +171,7 @@ public partial class MainWindow : Window
         if (_recorder.IsRecording) return;
         _recorder.Mode = CaptureModeBox.SelectedIndex == 1 ? Capture.CaptureMode.FullScreen : Capture.CaptureMode.ActiveWindow;
         _recorder.PageOnly = PageOnlyBox.IsChecked == true;
+        _recorder.HighlightColor = _settings.Highlight();
         try
         {
             _recorder.Start(_guide);
@@ -89,25 +187,28 @@ public partial class MainWindow : Window
         _bar.StopRequested += (_, _) => StopRecording();
         _bar.Show();
         UpdateBar();
-        WindowState = WindowState.Minimized;
+        if (_settings.MinimizeWhileRecording) WindowState = WindowState.Minimized;
         SetStatus("Recording... every click in another application becomes a step.");
     }
 
     private void CaptureMode_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (PageOnlyBox is not null) PageOnlyBox.IsEnabled = CaptureModeBox.SelectedIndex == 0; // full screen means everything
+        if (!_ready) return;
+        _settings.CaptureFullScreen = CaptureModeBox.SelectedIndex == 1;
+        _settings.Save();
     }
 
-    private void UpdateBar() => _bar?.SetState(_recorder.IsPaused, _guide.Steps.Count);
+    private void UpdateBar() => _bar?.SetState(_recorder.IsPaused, _guide.StepCount);
 
     private void StopRecording()
     {
         _recorder.Stop();
         _bar?.Close();
         _bar = null;
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        SetStatus($"Recording stopped. {_guide.Steps.Count} steps. Edit descriptions, then Copy all or Export.");
+        SetStatus($"Recording stopped. {_guide.StepCount} steps. Edit descriptions, then Copy all or Export.");
     }
 
     // ---------------- Step editing ----------------
@@ -133,13 +234,155 @@ public partial class MainWindow : Window
         if (StepOf(sender) is { } s) _guide.Steps.Remove(s);
     }
 
-    private void InsertNote_Click(object sender, RoutedEventArgs e)
+    private void Insert_Click(object sender, RoutedEventArgs e)
     {
-        if (StepOf(sender) is not { } s) return;
-        int i = _guide.Steps.IndexOf(s);
-        var note = new Step { Description = "Type a note or instruction here." };
-        _guide.Steps.Insert(i + 1, note);
-        StepsList.SelectedItem = note;
+        if (sender is not Button button || StepOf(sender) is not { } s) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        void Add(string header, string glyph, StepKind kind, bool below)
+        {
+            var item = new MenuItem { Header = header, Icon = new TextBlock { Text = glyph } };
+            item.Click += (_, _) => InsertItem(kind, _guide.Steps.IndexOf(s) + (below ? 1 : 0));
+            menu.Items.Add(item);
+        }
+        Add("Section heading below", "\uE8D2", StepKind.Heading, below: true);
+        Add("Text below", "\uE70B", StepKind.Note, below: true);
+        Add("Numbered step without a screenshot below", "\uE9D5", StepKind.Step, below: true);
+        menu.Items.Add(new Separator());
+        Add("Section heading above", "\uE8D2", StepKind.Heading, below: false);
+        Add("Text above", "\uE70B", StepKind.Note, below: false);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Opens a button's drop-down menu (its ContextMenu) under it.</summary>
+    private void DropDown_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void AddHeading_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Heading, _guide.Steps.Count);
+
+    private void AddNote_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Note, _guide.Steps.Count);
+
+    /// <summary>Inserts a heading, text or text-only step and puts the cursor in it, ready to type.</summary>
+    private void InsertItem(StepKind kind, int index)
+    {
+        var item = new Step
+        {
+            Kind = kind,
+            Description = kind switch
+            {
+                StepKind.Heading => "New section",
+                StepKind.Note => "Type your instructions here.",
+                _ => "Describe this step."
+            }
+        };
+        _guide.Steps.Insert(Math.Clamp(index, 0, _guide.Steps.Count), item);
+        StepsList.SelectedItem = item;
+        FocusDescription(item);
+        if (kind == StepKind.Heading && index >= _guide.Steps.Count - 1)
+            SetStatus("Section added. Type its name, then click Record to record the steps that go under it.");
+    }
+
+    private void FocusDescription(Step item)
+    {
+        StepsList.ScrollIntoView(item);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (StepsList.ItemContainerGenerator.ContainerFromItem(item) is ListBoxItem container &&
+                FindChild<TextBox>(container) is { } box)
+            {
+                box.Focus();
+                box.SelectAll();
+            }
+        });
+    }
+
+    private static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) return found;
+            if (FindChild<T>(child) is { } deeper) return deeper;
+        }
+        return null;
+    }
+
+    /// <summary>Adds saved guides to the end of this one, each under a heading made from its title.</summary>
+    private void AddGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recorder.IsRecording) return;
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Guide (*.guide)|*.guide",
+            Multiselect = true,
+            Title = "Add saved guides as sections (select several to add them all)"
+        };
+        if (CurrentGuideFolder() is { } folder) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) == true) AddGuides(dlg.FileNames);
+    }
+
+    private void AddGuides(IEnumerable<string> files)
+    {
+        var loaded = new List<(string Title, List<Step> Steps, string File)>();
+        foreach (var file in files)
+        {
+            if (_guide.FilePath is { } open && string.Equals(Path.GetFullPath(file), Path.GetFullPath(open), StringComparison.OrdinalIgnoreCase))
+                continue; // adding a guide to itself is almost certainly a mistake
+            try
+            {
+                var (title, steps) = GuideStore.ReadSteps(file, _guide);
+                loaded.Add((title, steps, file));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"{Path.GetFileName(file)}: {ex.Message}", "Could not add guide", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        if (loaded.Count == 0) return;
+
+        // Put "1. ...", "2. ...", "10. ..." in number order, whatever order the files were picked in.
+        loaded.Sort((a, b) =>
+        {
+            int c = LeadingNumber(a.Title).CompareTo(LeadingNumber(b.Title));
+            return c != 0 ? c : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+        });
+
+        // The steps already here become the first section, so they need a heading too.
+        if (_guide.Steps.Count > 0 && _guide.Steps[0].Kind != StepKind.Heading)
+            _guide.Steps.Insert(0, new Step
+            {
+                Kind = StepKind.Heading,
+                Description = _guide.Title == "Untitled guide" && _guide.FilePath is { } f ? Path.GetFileNameWithoutExtension(f) : _guide.Title
+            });
+
+        int added = 0;
+        foreach (var (title, steps, file) in loaded)
+        {
+            if (steps.Count == 0 || steps[0].Kind != StepKind.Heading)
+            {
+                string heading = string.IsNullOrWhiteSpace(title) || title == "Untitled guide"
+                    ? Path.GetFileNameWithoutExtension(file) : title;
+                _guide.Steps.Add(new Step { Kind = StepKind.Heading, Description = heading });
+            }
+            foreach (var step in steps) _guide.Steps.Add(step);
+            added += steps.Count(x => x.Kind == StepKind.Step);
+        }
+        SetStatus(loaded.Count == 1
+            ? $"Added \"{loaded[0].Title}\" as a section ({added} steps)."
+            : $"Added {loaded.Count} guides as sections ({added} steps). Give the whole guide a title at the top.");
+    }
+
+    private static int LeadingNumber(string s)
+    {
+        int i = 0;
+        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        int start = i;
+        while (i < s.Length && char.IsDigit(s[i])) i++;
+        return i > start && int.TryParse(s[start..i], out int n) ? n : int.MaxValue;
     }
 
     private void StepsList_KeyDown(object sender, KeyEventArgs e)
@@ -162,6 +405,11 @@ public partial class MainWindow : Window
         if (ctrl && e.Key == Key.C && (shift || !inText))
         {
             Copy_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (ctrl && !shift && e.Key == Key.OemComma)
+        {
+            OpenSettings();
             e.Handled = true;
         }
         else if (ctrl && !shift && e.Key == Key.A && !inText)
@@ -291,14 +539,17 @@ public partial class MainWindow : Window
     {
         if (!EnsureSteps()) return;
         var dlg = new SaveFileDialog { Filter = "PDF document (*.pdf)|*.pdf", FileName = SafeFileName(_guide.Title) + ".pdf" };
+        if (ExportFolder() is { } folder) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog(this) != true) return;
-        await RunExport(PdfExporter.Save, dlg.FileName, "PDF");
+        var options = new PdfOptions(_settings.PdfA4, _settings.PdfFooter);
+        await RunExport((g, path) => PdfExporter.Save(g, path, options), dlg.FileName, "PDF");
     }
 
     private async void ExportHtml_Click(object sender, RoutedEventArgs e)
     {
         if (!EnsureSteps()) return;
         var dlg = new SaveFileDialog { Filter = "Web page (*.html)|*.html", FileName = SafeFileName(_guide.Title) + ".html" };
+        if (ExportFolder() is { } folder) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog(this) != true) return;
         await RunExport(HtmlExporter.Save, dlg.FileName, "HTML");
     }
@@ -312,9 +563,20 @@ public partial class MainWindow : Window
             var guide = ExportGuide.From(_guide); // snapshot on the UI thread, render in the background
             await Task.Run(() => export(guide, path));
             SetStatus($"Exported {kind} to {path}");
-            if (MessageBox.Show(this, $"Saved {Path.GetFileName(path)}.\n\nOpen it now?", "Export complete",
-                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            switch (_settings.AfterExport)
+            {
+                case AfterExport.Open:
+                    Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                    break;
+                case AfterExport.ShowInFolder:
+                    Process.Start("explorer.exe", $"/select,\"{path}\"");
+                    break;
+                case AfterExport.Ask:
+                    if (MessageBox.Show(this, $"Saved {Path.GetFileName(path)}.\n\nOpen it now?", "Export complete",
+                            MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                    break;
+            }
         }
         catch (Exception ex)
         {
@@ -338,7 +600,7 @@ public partial class MainWindow : Window
     private bool ConfirmDiscard()
     {
         if (!_guide.IsDirty || _guide.Steps.Count == 0) return true;
-        var r = MessageBox.Show(this, "Save changes to the current guide first?", "Guide Recorder",
+        var r = MessageBox.Show(this, "Save changes to the current guide first?", "Guide Maker",
             MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (r == MessageBoxResult.Cancel) return false;
         if (r == MessageBoxResult.Yes) return SaveGuide(saveAs: false);
@@ -356,6 +618,7 @@ public partial class MainWindow : Window
     {
         if (_recorder.IsRecording || !ConfirmDiscard()) return;
         var dlg = new OpenFileDialog { Filter = "Guide (*.guide)|*.guide" };
+        if (GuideFolder() is { } folder) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog(this) == true) OpenFile(dlg.FileName);
     }
 
@@ -364,6 +627,7 @@ public partial class MainWindow : Window
         try
         {
             LoadGuide(GuideStore.Open(path));
+            RememberGuide(path);
             SetStatus($"Opened {path}");
         }
         catch (Exception ex)
@@ -380,12 +644,14 @@ public partial class MainWindow : Window
         if (saveAs || path is null)
         {
             var dlg = new SaveFileDialog { Filter = "Guide (*.guide)|*.guide", FileName = SafeFileName(_guide.Title) + ".guide" };
+            if (GuideFolder() is { } folder) dlg.InitialDirectory = folder;
             if (dlg.ShowDialog(this) != true) return false;
             path = dlg.FileName;
         }
         try
         {
             GuideStore.Save(_guide, path);
+            RememberGuide(path);
             UpdateTitle();
             SetStatus($"Saved {path}");
             return true;

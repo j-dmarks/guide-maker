@@ -1,8 +1,14 @@
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
+using GuideMaker.Models;
 
-namespace GuideRecorder.Export;
+namespace GuideMaker.Export;
+
+/// <summary>Page size and footer for a PDF export.</summary>
+/// <param name="A4">A4 paper instead of US Letter.</param>
+/// <param name="Footer">Extra footer line on every page, such as a company name and support number.</param>
+public sealed record PdfOptions(bool A4 = false, string? Footer = null);
 
 /// <summary>Renders a guide to PDF with MigraDoc (PDFsharp, MIT licensed).</summary>
 public static class PdfExporter
@@ -13,7 +19,9 @@ public static class PdfExporter
         GlobalFontSettings.FontResolver ??= new WindowsFontResolver();
     }
 
-    public static void Save(ExportGuide guide, string path)
+    public static void Save(ExportGuide guide, string path) => Save(guide, path, new PdfOptions());
+
+    public static void Save(ExportGuide guide, string path, PdfOptions options)
     {
         var doc = new Document();
         doc.Info.Title = guide.Title;
@@ -25,17 +33,24 @@ public static class PdfExporter
 
         var section = doc.AddSection();
         var ps = section.PageSetup;
-        ps.PageFormat = PageFormat.Letter;
+        ps.PageFormat = options.A4 ? PageFormat.A4 : PageFormat.Letter;
         ps.TopMargin = ps.BottomMargin = Unit.FromInch(0.75);
         ps.LeftMargin = ps.RightMargin = Unit.FromInch(0.75);
 
-        double contentWidthIn = 8.5 - 1.5;
-        double maxImageHeightIn = 11 - 1.5 - 1.6; // leave room for the step text and footer
+        var (pageWidthIn, pageHeightIn) = options.A4 ? (8.27, 11.69) : (8.5, 11.0);
+        double contentWidthIn = pageWidthIn - 1.5;
+        double maxImageHeightIn = pageHeightIn - 1.5 - 1.6; // leave room for the step text and footer
+        if (!string.IsNullOrWhiteSpace(options.Footer)) maxImageHeightIn -= 0.15;
 
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Alignment = ParagraphAlignment.Center;
         footer.Format.Font.Size = 8;
         footer.Format.Font.Color = Colors.Gray;
+        if (!string.IsNullOrWhiteSpace(options.Footer))
+        {
+            footer.AddText(options.Footer.Trim());
+            footer.AddLineBreak();
+        }
         footer.AddText(guide.Title + "  ·  Page ");
         footer.AddPageField();
         footer.AddText(" of ");
@@ -46,7 +61,10 @@ public static class PdfExporter
         title.Format.Font.Bold = true;
         title.Format.SpaceAfter = Unit.FromPoint(4);
 
-        var sub = section.AddParagraph($"{guide.Steps.Count} steps  ·  {DateTime.Now:MMMM d, yyyy}");
+        string counts = guide.SectionCount > 1
+            ? $"{guide.SectionCount} sections  ·  {guide.StepCount} steps"
+            : $"{guide.StepCount} steps";
+        var sub = section.AddParagraph($"{counts}  ·  {DateTime.Now:MMMM d, yyyy}");
         sub.Format.Font.Size = 9;
         sub.Format.Font.Color = Colors.Gray;
         sub.Format.SpaceAfter = Unit.FromPoint(12);
@@ -54,15 +72,25 @@ public static class PdfExporter
         foreach (var step in guide.Steps)
         {
             var p = section.AddParagraph();
+            if (step.Kind == StepKind.Heading)
+            {
+                p.Format.Font.Size = 15;
+                p.Format.Font.Bold = true;
+                p.Format.SpaceBefore = Unit.FromPoint(24);
+                p.Format.SpaceAfter = Unit.FromPoint(4);
+                p.Format.KeepWithNext = true;
+                p.Format.Borders.Bottom.Color = new Color(0xFF, 0x7A, 0x00);
+                p.Format.Borders.Bottom.Width = Unit.FromPoint(1.5);
+                p.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+                AddText(p, step.Description, bold: false);
+                continue;
+            }
             p.Format.SpaceBefore = Unit.FromPoint(14);
             p.Format.SpaceAfter = Unit.FromPoint(6);
-            p.Format.KeepWithNext = true;
-            p.AddFormattedText($"Step {step.Number}.  ", TextFormat.Bold);
+            p.Format.KeepWithNext = ExportCommon.HasImage(step);
+            if (step.Kind == StepKind.Step) p.AddFormattedText($"Step {step.Number}.  ", TextFormat.Bold);
             foreach (var run in ExportCommon.Runs(step.Description))
-            {
-                if (run.Bold) p.AddFormattedText(run.Text, TextFormat.Bold);
-                else p.AddText(run.Text);
-            }
+                AddText(p, run.Text, run.Bold);
 
             if (ExportCommon.HasImage(step))
             {
@@ -84,5 +112,18 @@ public static class PdfExporter
         var renderer = new PdfDocumentRenderer { Document = doc };
         renderer.RenderDocument();
         renderer.PdfDocument.Save(path);
+    }
+
+    /// <summary>Adds text, turning line breaks (from multi-line notes) into PDF line breaks.</summary>
+    private static void AddText(Paragraph p, string text, bool bold)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (i > 0) p.AddLineBreak();
+            if (lines[i].Length == 0) continue;
+            if (bold) p.AddFormattedText(lines[i], TextFormat.Bold);
+            else p.AddText(lines[i]);
+        }
     }
 }

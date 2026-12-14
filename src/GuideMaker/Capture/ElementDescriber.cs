@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 
-namespace GuideRecorder.Capture;
+namespace GuideMaker.Capture;
 
 /// <summary>What UI Automation could tell us about the thing that was clicked.</summary>
 /// <param name="Bounds">Screen rectangle to highlight.</param>

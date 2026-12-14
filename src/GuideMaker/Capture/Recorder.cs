@@ -5,9 +5,9 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Automation;
 using System.Windows.Threading;
-using GuideRecorder.Models;
+using GuideMaker.Models;
 
-namespace GuideRecorder.Capture;
+namespace GuideMaker.Capture;
 
 public enum CaptureMode { ActiveWindow, FullScreen }
 
@@ -55,7 +55,7 @@ public sealed class Recorder : IDisposable
     /// every recording; useful when a description comes out wrong.
     /// </summary>
     public static string LogPath { get; } =
-        System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GuideRecorder", "describe.log");
+        System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GuideMaker", "describe.log");
 
     private readonly Dispatcher _dispatcher;
     private readonly MouseHook _hook = new();
@@ -75,6 +75,9 @@ public sealed class Recorder : IDisposable
 
     /// <summary>In a web browser, crop screenshots to the web page (no tabs, address bar or bookmarks).</summary>
     public bool PageOnly { get; set; } = true;
+
+    /// <summary>Colour of the box drawn around what was clicked; null draws nothing (the area is still remembered).</summary>
+    public Color? HighlightColor { get; set; } = Color.FromArgb(255, 255, 122, 0);
 
     public event Action<Step>? StepCaptured;
 
@@ -351,7 +354,7 @@ public sealed class Recorder : IDisposable
         PixelRect? highlight = null;
         try
         {
-            var marked = DrawHighlight(shot, info, click.X - region.Left, click.Y - region.Top, region);
+            var marked = DrawHighlight(shot, info, click.X - region.Left, click.Y - region.Top, region, HighlightColor);
             var offset = Point.Empty;
             if (crop is not null && GetPageRect(crop, info, click) is { } page)
                 (shot, offset) = CropTo(shot, page, region);
@@ -433,13 +436,17 @@ public sealed class Recorder : IDisposable
         catch { return null; }
     }
 
-    /// <summary>Draws the orange box (or circle) and returns the area it covers.</summary>
-    private static RectangleF DrawHighlight(Bitmap bmp, ElementInfo? info, int clickX, int clickY, Native.RECT region)
+    /// <summary>
+    /// Draws the box (or circle) around what was clicked and returns the area it covers. With no colour
+    /// nothing is drawn, but the area is still returned for "Focus on click" in the crop window.
+    /// </summary>
+    private static RectangleF DrawHighlight(Bitmap bmp, ElementInfo? info, int clickX, int clickY, Native.RECT region, Color? color)
     {
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float scale = Math.Max(1f, bmp.Width / 1400f);
-        var accent = Color.FromArgb(255, 255, 122, 0);
+        bool draw = color is not null;
+        var accent = color ?? Color.Transparent;
         using var outer = new Pen(Color.FromArgb(90, accent), 8 * scale);
         using var inner = new Pen(accent, 3 * scale);
 
@@ -458,18 +465,24 @@ public sealed class Recorder : IDisposable
         {
             float pad = 4 * scale;
             box.Inflate(pad, pad);
-            using var path = RoundedRect(box, 6 * scale);
-            g.DrawPath(outer, path);
-            g.DrawPath(inner, path);
+            if (draw)
+            {
+                using var path = RoundedRect(box, 6 * scale);
+                g.DrawPath(outer, path);
+                g.DrawPath(inner, path);
+            }
             return box;
         }
         else
         {
             float r = 22 * scale;
-            using var fill = new SolidBrush(Color.FromArgb(60, accent));
-            g.FillEllipse(fill, clickX - r, clickY - r, 2 * r, 2 * r);
-            g.DrawEllipse(outer, clickX - r, clickY - r, 2 * r, 2 * r);
-            g.DrawEllipse(inner, clickX - r, clickY - r, 2 * r, 2 * r);
+            if (draw)
+            {
+                using var fill = new SolidBrush(Color.FromArgb(60, accent));
+                g.FillEllipse(fill, clickX - r, clickY - r, 2 * r, 2 * r);
+                g.DrawEllipse(outer, clickX - r, clickY - r, 2 * r, 2 * r);
+                g.DrawEllipse(inner, clickX - r, clickY - r, 2 * r, 2 * r);
+            }
             return new RectangleF(clickX - r, clickY - r, 2 * r, 2 * r);
         }
     }

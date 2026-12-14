@@ -1,0 +1,40 @@
+<Window x:Class="GuideMaker.RecordingBar"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
+        Title="Guide Maker - Recording" SizeToContent="WidthAndHeight" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="True" ShowActivated="False"
+        FontFamily="{StaticResource UiFont}" FontSize="13">
+    <!-- The margin leaves room for the shadow inside the transparent window. -->
+    <Border Margin="14,10,14,18" Background="#1F2023" BorderBrush="#3A3C41" BorderThickness="1" CornerRadius="12" Padding="14,8,8,8"
+            MouseLeftButtonDown="Bar_MouseDown" Cursor="SizeAll">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.35"/>
+        </Border.Effect>
+        <StackPanel Orientation="Horizontal">
+            <Grid Width="12" Height="12" Margin="0,0,10,0" VerticalAlignment="Center">
+                <Ellipse x:Name="Pulse" Fill="{StaticResource RecordRed}" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.RenderTransform>
+                        <ScaleTransform/>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="Dot" Fill="{StaticResource RecordRed}"/>
+            </Grid>
+            <TextBlock x:Name="StateText" Text="Recording" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock Text="·" Foreground="{StaticResource DarkMuted}" VerticalAlignment="Center" Margin="8,0"/>
+            <TextBlock x:Name="CountText" Text="0 steps" Foreground="{StaticResource DarkMuted}" VerticalAlignment="Center" Margin="0,0,16,0" MinWidth="56"/>
+            <Button x:Name="PauseButton" Style="{StaticResource DarkButton}" Click="Pause_Click" Cursor="Hand" MinHeight="30" AutomationProperties.Name="Pause">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="PauseGlyph" Style="{StaticResource ButtonGlyph}" Text="&#xE769;" FontSize="12"/>
+                    <TextBlock x:Name="PauseLabel" Text="Pause"/>
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource PrimaryButton}" Click="Stop_Click" Margin="0" Cursor="Hand" MinHeight="30" AutomationProperties.Name="Stop">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE71A;" FontSize="12"/>
+                    <TextBlock Text="Stop"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </Border>
+</Window>

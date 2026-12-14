@@ -1,8 +1,9 @@
 using System.IO;
 using System.Net;
 using System.Text;
+using GuideMaker.Models;
 
-namespace GuideRecorder.Export;
+namespace GuideMaker.Export;
 
 public enum ImageEmbedding
 {
@@ -25,10 +26,23 @@ public static class HtmlExporter
 
         foreach (var step in guide.Steps)
         {
-            sb.Append($"<p style=\"{Font}font-size:11pt;margin:18px 0 6px 0;\"><b>Step {step.Number}.</b> ");
-            foreach (var run in ExportCommon.Runs(step.Description))
-                sb.Append(run.Bold ? $"<b>{Enc(run.Text)}</b>" : Enc(run.Text));
-            sb.Append("</p>");
+            switch (step.Kind)
+            {
+                case StepKind.Heading:
+                    sb.Append($"<h3 style=\"{Font}font-size:14pt;color:#222;margin:28px 0 4px 0;padding-bottom:4px;" +
+                              $"border-bottom:2px solid #FF7A00;\">{Text(step.Description)}</h3>");
+                    break;
+                case StepKind.Note:
+                    sb.Append($"<p style=\"{Font}font-size:11pt;margin:14px 0 6px 0;\">");
+                    AppendRuns(sb, step.Description);
+                    sb.Append("</p>");
+                    break;
+                default:
+                    sb.Append($"<p style=\"{Font}font-size:11pt;margin:18px 0 6px 0;\"><b>Step {step.Number}.</b> ");
+                    AppendRuns(sb, step.Description);
+                    sb.Append("</p>");
+                    break;
+            }
 
             if (ExportCommon.HasImage(step))
             {
@@ -43,6 +57,15 @@ public static class HtmlExporter
         sb.Append("</div>");
         return sb.ToString();
     }
+
+    private static void AppendRuns(StringBuilder sb, string description)
+    {
+        foreach (var run in ExportCommon.Runs(description))
+            sb.Append(run.Bold ? $"<b>{Text(run.Text)}</b>" : Text(run.Text));
+    }
+
+    /// <summary>Encoded text with line breaks kept (notes can have several lines).</summary>
+    private static string Text(string s) => Enc(s.Replace("\r\n", "\n")).Replace("\n", "<br>");
 
     public static string BuildDocument(ExportGuide guide) =>
         "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + Enc(guide.Title) + "</title></head>" +

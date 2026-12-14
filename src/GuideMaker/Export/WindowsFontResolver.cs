@@ -1,7 +1,7 @@
 using System.IO;
 using PdfSharp.Fonts;
 
-namespace GuideRecorder.Export;
+namespace GuideMaker.Export;
 
 /// <summary>Resolves PDF fonts from C:\Windows\Fonts (Segoe UI, falling back to Arial).</summary>
 internal sealed class WindowsFontResolver : IFontResolver

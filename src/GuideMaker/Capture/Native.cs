@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GuideRecorder.Capture;
+namespace GuideMaker.Capture;
 
 internal static class Native
 {

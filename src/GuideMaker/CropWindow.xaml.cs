@@ -4,9 +4,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using GuideRecorder.Models;
+using GuideMaker.Models;
 
-namespace GuideRecorder;
+namespace GuideMaker;
 
 /// <summary>
 /// Lets the user pick the part of a screenshot to keep. Coordinates inside <see cref="Surface"/> are image
@@ -38,6 +38,7 @@ public partial class CropWindow : Window
     public CropWindow(BitmapSource image, PixelRect? current, PixelRect? highlight, bool isCropped)
     {
         InitializeComponent();
+        Ui.TitleBar.Apply(this, Color.FromRgb(0x17, 0x18, 0x1A), Color.FromRgb(0xE8, 0xEA, 0xED), dark: true);
         _width = image.PixelWidth;
         _height = image.PixelHeight;
         _highlight = highlight;

@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Media.Imaging;
 
-namespace GuideRecorder.Models;
+namespace GuideMaker.Models;
 
 public abstract class Observable : INotifyPropertyChanged
 {
@@ -22,6 +22,17 @@ public abstract class Observable : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
+/// <summary>What an item in the guide is.</summary>
+public enum StepKind
+{
+    /// <summary>A numbered step, usually with a screenshot.</summary>
+    Step,
+    /// <summary>A section heading. Step numbers start again at 1 after it.</summary>
+    Heading,
+    /// <summary>Unnumbered text, such as extra instructions or a tip.</summary>
+    Note
+}
+
 /// <summary>A rectangle in image pixels.</summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height);
 
@@ -34,8 +45,20 @@ public sealed class Step : Observable
     private bool _isPending;
     private string? _originalImagePath;
     private PixelRect? _cropRect;
+    private StepKind _kind;
 
+    /// <summary>Step number within its section; 0 for headings and notes.</summary>
     public int Number { get => _number; set => Set(ref _number, value); }
+
+    public StepKind Kind
+    {
+        get => _kind;
+        set { if (Set(ref _kind, value)) { OnPropertyChanged(nameof(IsStep)); OnPropertyChanged(nameof(IsHeading)); OnPropertyChanged(nameof(IsNote)); } }
+    }
+
+    public bool IsStep => _kind == StepKind.Step;
+    public bool IsHeading => _kind == StepKind.Heading;
+    public bool IsNote => _kind == StepKind.Note;
 
     public string Description { get => _description; set => Set(ref _description, value); }
 
@@ -90,7 +113,7 @@ public sealed class Guide : Observable
 
     public Guide()
     {
-        WorkFolder = Path.Combine(Path.GetTempPath(), "GuideRecorder", Guid.NewGuid().ToString("N"));
+        WorkFolder = Path.Combine(Path.GetTempPath(), "GuideMaker", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(WorkFolder);
         Steps.CollectionChanged += (_, _) => { Renumber(); IsDirty = true; };
     }
@@ -109,8 +132,17 @@ public sealed class Guide : Observable
 
     public string NewImagePath() => Path.Combine(WorkFolder, $"step-{Guid.NewGuid():N}.png");
 
+    /// <summary>Numbers the steps 1, 2, 3... starting again after each section heading.</summary>
     public void Renumber()
     {
-        for (int i = 0; i < Steps.Count; i++) Steps[i].Number = i + 1;
+        int n = 0;
+        foreach (var s in Steps)
+        {
+            if (s.Kind == StepKind.Heading) n = 0;
+            s.Number = s.Kind == StepKind.Step ? ++n : 0;
+        }
     }
+
+    /// <summary>Number of real (numbered) steps, not counting headings and notes.</summary>
+    public int StepCount => Steps.Count(s => s.Kind == StepKind.Step);
 }

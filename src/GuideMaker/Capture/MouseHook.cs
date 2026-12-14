@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace GuideRecorder.Capture;
+namespace GuideMaker.Capture;
 
 public enum ClickButton { Left, Right, Middle }
 

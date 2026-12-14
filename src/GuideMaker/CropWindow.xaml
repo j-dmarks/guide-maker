@@ -1,0 +1,58 @@
+<Window x:Class="GuideMaker.CropWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
+        Title="Crop screenshot" Width="1100" Height="800" MinWidth="680" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource DarkBg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource DarkSurface}" BorderBrush="{StaticResource DarkBorder}" BorderThickness="0,1,0,0" Padding="16,12">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="FocusButton" Style="{StaticResource DarkButton}" Click="Focus_Click" AutomationProperties.Name="Focus on click"
+                        ToolTip="Zoom in on the highlighted control (F)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE71E;"/>
+                        <TextBlock Text="Focus on click"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource DarkButton}" Click="SelectAll_Click" AutomationProperties.Name="Select all" ToolTip="Keep the whole screenshot (Ctrl+A)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8B3;"/>
+                        <TextBlock Text="Select all"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="SizeText" VerticalAlignment="Center" Foreground="{StaticResource DarkMuted}" Margin="10,0,0,0"/>
+
+                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Margin="0" IsDefault="True" Click="Apply_Click"
+                        AutomationProperties.Name="Crop" ToolTip="Keep only the selected area (Enter)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE7A8;"/>
+                        <TextBlock Text="Crop"/>
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DarkButton}" Content="Cancel" IsCancel="True"/>
+                <Button DockPanel.Dock="Right" x:Name="ResetButton" Style="{StaticResource DarkButton}" Click="Reset_Click"
+                        AutomationProperties.Name="Restore original" ToolTip="Undo the crop and show the whole screenshot again">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE7A7;"/>
+                        <TextBlock Text="Restore original"/>
+                    </StackPanel>
+                </Button>
+            </DockPanel>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource DarkMuted}" Margin="20,14,20,0" TextWrapping="Wrap"
+                   Text="Drag across the screenshot to choose the area to keep. Drag inside the box to move it, or drag its handles to resize."/>
+
+        <Viewbox x:Name="View" Margin="20,12,20,20" Stretch="Uniform" StretchDirection="DownOnly" SizeChanged="View_SizeChanged">
+            <Grid x:Name="Surface">
+                <Image x:Name="Picture" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" ClipToBounds="True"
+                        MouseLeftButtonDown="Overlay_MouseDown" MouseMove="Overlay_MouseMove" MouseLeftButtonUp="Overlay_MouseUp">
+                    <Path x:Name="Mask" Fill="#A6000000" IsHitTestVisible="False"/>
+                    <Rectangle x:Name="Frame" Stroke="{StaticResource Accent}" IsHitTestVisible="False"/>
+                </Canvas>
+            </Grid>
+        </Viewbox>
+    </DockPanel>
+</Window>
