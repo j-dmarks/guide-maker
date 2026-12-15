@@ -19,10 +19,11 @@ dotnet publish src\GuideMaker -c Release -r win-x64 --self-contained -p:PublishS
 ```
 
 This makes one file, `publish\GuideMaker.exe` (about 62 MB). Copy it to where people will run it: nothing else
-is needed. WPF's native DLLs are inside it and are unpacked to `%TEMP%\.net\GuideMaker` the first time each
-version runs. The exe is compressed, which matters when it is run from a network share: an uncompressed exe took
-about 18 seconds to open from one, the compressed exe about 1.5 seconds. Running it from a local folder is
-quicker still.
+is needed. The first time each version runs, it unpacks everything inside it (about 120 MB: the app, .NET and
+WPF) to `%TEMP%\.net\GuideMaker`, which takes a few seconds, and from then on it runs from there. Each new version
+deletes the folders older versions unpacked. The exe is compressed, which matters when it is run from a network
+share: an uncompressed exe took about 18 seconds to open from one, the compressed exe about 1.5 seconds. Running
+it from a local folder is quicker still (under a second once unpacked).
 
 ## Releasing a new version
 
@@ -49,6 +50,12 @@ the repository must be public. Updating downloads the release's `GuideMaker.exe`
 (size, GitHub's SHA-256, and that the file says it's Guide Maker at that version), renames the running exe to
 `GuideMaker.exe.1.old` and puts the new one in its place. Windows allows renaming a running exe, so this works while
 other people have it open from a shared folder. The `.old` file is deleted at a later start, once nobody is using it.
+
+This only works because the exe runs from its unpacked copy in `%TEMP%\.net\GuideMaker` and never reads itself
+again after starting (`IncludeAllContentForSelfExtract` in the csproj). Without that, .NET reads the app's code
+from the exe as it's needed, so anyone with it open, including the copy doing the update, crashes the next time
+they need more code once the exe has been renamed. Versions 1.0.0 and 1.1.0 were built that way: updating from
+them installs the new version and then closes the app.
 
 ## Using it
 

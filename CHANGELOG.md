@@ -3,6 +3,13 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
+## 1.1.1
+
+- Updating from 1.1.0 or earlier: save your guide before you click **Update now**. Those versions close unexpectedly once the update is in place, and anything not saved is lost. The update itself still works: open Guide Maker again to use the new version.
+- Fixed: Guide Maker closed unexpectedly straight after installing an update. From this version on it shows **Restart now** as it should.
+- Fixed: on a shared drive, people who had Guide Maker open when someone else updated it could have it close the next time they used something like PDF export.
+- The first time a new version opens, it takes a few seconds longer while it unpacks itself.
+
 ## 1.1.0
 
 - Dark mode. Guide Maker follows Windows' light or dark setting, and changes when Windows does. To choose for yourself, open Settings and pick Light or Dark under Appearance.

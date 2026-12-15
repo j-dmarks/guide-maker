@@ -26,6 +26,11 @@ public sealed class UpdateException(string message, Exception? inner = null) : E
 /// The new version is used from the next start; the old file is deleted at a later start, once nobody is
 /// running it any more. On a shared drive, people who have the old version open carry on unaffected.
 /// </para>
+/// <para>
+/// That relies on the exe unpacking itself and running from the unpacked copy (IncludeAllContentForSelfExtract
+/// in GuideMaker.csproj). Versions before 1.1.1 read their code from the exe as they went, so they crash the
+/// first time they need more of it after the exe has been renamed: just after installing, in the copy doing it.
+/// </para>
 /// </summary>
 public static class UpdateService
 {
@@ -313,14 +318,60 @@ public static class UpdateService
         try { File.Delete(path); } catch { /* in use, or no permission */ }
     }
 
+    /// <summary>
+    /// Deletes the folders that earlier versions unpacked themselves into, beside this version's in
+    /// %TEMP%\.net\GuideMaker (about 120 MB each). Skipped while another Guide Maker is running, since it might
+    /// be an earlier version still using its folder; it's tried again at the next start.
+    /// </summary>
+    public static void RemoveOldUnpackedVersions()
+    {
+        if (InstallTarget is null || CodeFile().Length == 0) return; // a development build, or not unpacked
+        try
+        {
+            var current = new DirectoryInfo(Path.GetDirectoryName(CodeFile())!);
+            var appFolder = current.Parent;                         // ...\.net\GuideMaker
+            if (appFolder?.Parent is not { Name: ".net" }) return;  // somewhere unexpected: leave it alone
+            if (OtherCopiesRunning()) return;
+            foreach (var dir in appFolder.EnumerateDirectories())
+            {
+                if (SameFolder(dir.FullName, current.FullName)) continue;
+                // Only folders a Guide Maker exe unpacked into: every one has WPF's graphics DLL.
+                if (!File.Exists(Path.Combine(dir.FullName, "wpfgfx_cor3.dll"))) continue;
+                try { dir.Delete(recursive: true); } catch { /* in use: try again next time */ }
+            }
+        }
+        catch { /* not reachable right now */ }
+    }
+
+    private static bool OtherCopiesRunning()
+    {
+        using var me = Process.GetCurrentProcess();
+        var all = Process.GetProcessesByName(me.ProcessName);
+        try { return all.Any(p => p.Id != me.Id); }
+        finally { foreach (var p in all) p.Dispose(); }
+    }
+
     private static string? DefaultInstallTarget()
     {
-        // In a single-file exe the app's code has no file of its own, so its Location is empty.
-#pragma warning disable IL3000
-        bool singleFile = string.IsNullOrEmpty(typeof(UpdateService).Assembly.Location);
-#pragma warning restore IL3000
-        return singleFile ? Environment.ProcessPath : null;
+        // A published Guide Maker is one exe, which unpacks itself to %TEMP%\.net\GuideMaker\<id> and runs from
+        // there, so its code isn't beside the exe (in versions before 1.1.1 the code had no file at all). A
+        // development build's code is beside its exe in bin\Debug. Run as "dotnet GuideMaker.dll", there's no exe
+        // of ours to replace.
+        string? exe = Environment.ProcessPath;
+        if (exe is null || Path.GetFileName(exe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)) return null;
+        string code = CodeFile();
+        bool published = code.Length == 0 || !SameFolder(Path.GetDirectoryName(code), Path.GetDirectoryName(exe));
+        return published ? exe : null;
     }
+
+    /// <summary>The file Guide Maker's code was loaded from: GuideMaker.dll, or "" when it was read from inside the exe.</summary>
+#pragma warning disable IL3000 // Location is what's being tested here
+    private static string CodeFile() => typeof(UpdateService).Assembly.Location;
+#pragma warning restore IL3000
+
+    private static bool SameFolder(string? a, string? b) =>
+        a is not null && b is not null &&
+        string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
     private static HttpClient CreateClient()
     {

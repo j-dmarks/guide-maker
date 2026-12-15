@@ -71,7 +71,11 @@ public partial class MainWindow : Window
     {
         if (_startupCheckDone) return;
         _startupCheckDone = true;
-        _ = Task.Run(() => UpdateService.CleanUp()); // the old exe left behind by an earlier update
+        _ = Task.Run(() =>
+        {
+            UpdateService.CleanUp();                    // the old exe left behind by an earlier update
+            UpdateService.RemoveOldUnpackedVersions();  // and the folder it unpacked itself into
+        });
         if (!_settings.CheckForUpdates) return;
         if (_settings.LastUpdateCheck is { } last && DateTimeOffset.Now - last < TimeSpan.FromHours(20)) return;
         try
