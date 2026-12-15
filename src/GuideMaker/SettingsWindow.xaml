@@ -3,19 +3,19 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
         Title="Settings" Width="700" Height="800" MinWidth="560" MinHeight="460"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource WindowBg}"
-        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource WindowBg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource TextPrimary}" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Margin" Value="0,0,0,22"/>
         </Style>
         <Style x:Key="Divider" TargetType="Border">
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Background" Value="{StaticResource Border}"/>
+            <Setter Property="Background" Value="{DynamicResource Border}"/>
         </Style>
         <Style x:Key="Row" TargetType="Grid">
             <Setter Property="Margin" Value="16,13"/>
@@ -30,7 +30,7 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
@@ -43,7 +43,7 @@
     </Window.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="20,12">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="20,12">
             <DockPanel LastChildFill="False">
                 <Button Style="{StaticResource GhostButton}" Click="Reset_Click" AutomationProperties.Name="Reset to defaults"
                         ToolTip="Put every setting on this page back to how it was when Guide Maker was installed">
@@ -60,6 +60,27 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="28,22,28,6">
                 <TextBlock Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,18"/>
+
+                <!-- ============ Appearance ============ -->
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Appearance"/>
+                <Border Style="{StaticResource Card}">
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Light or dark mode"/>
+                            <TextBlock x:Name="AppearanceHint" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="AppearanceBox" Grid.Column="1" Style="{StaticResource Choice}" AutomationProperties.Name="Light or dark mode"
+                                  SelectionChanged="Appearance_Changed">
+                            <ComboBoxItem Content="Use the Windows setting"/>
+                            <ComboBoxItem Content="Light"/>
+                            <ComboBoxItem Content="Dark"/>
+                        </ComboBox>
+                    </Grid>
+                </Border>
 
                 <!-- ============ Files ============ -->
                 <TextBlock Style="{StaticResource GroupTitle}" Text="Files"/>
@@ -186,7 +207,7 @@
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="12" Height="12" Fill="{Binding Swatch}" Stroke="{StaticResource Faint}" StrokeThickness="{Binding SwatchStroke}"
+                                            <Ellipse Width="12" Height="12" Fill="{Binding Swatch}" Stroke="{DynamicResource Faint}" StrokeThickness="{Binding SwatchStroke}"
                                                      Margin="0,0,10,0" VerticalAlignment="Center"/>
                                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                                         </StackPanel>

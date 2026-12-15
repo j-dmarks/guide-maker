@@ -6,6 +6,9 @@ namespace GuideMaker.Settings;
 
 public enum AfterExport { Ask, Open, ShowInFolder, Nothing }
 
+/// <summary>Light or dark windows. System follows Windows' own setting.</summary>
+public enum Appearance { System, Light, Dark }
+
 /// <summary>
 /// The user's preferences, kept in %APPDATA%\GuideMaker\settings.json (one file per Windows user,
 /// so everyone running the shared exe has their own).
@@ -17,6 +20,9 @@ public sealed class AppSettings
 
     /// <summary>Where PDF and HTML exports are saved. Null: next to the guide (or in the guide folder).</summary>
     public string? ExportFolder { get; set; }
+
+    /// <summary>Light or dark windows, or follow Windows (the default).</summary>
+    public Appearance Appearance { get; set; } = Appearance.System;
 
     public bool ReopenLastGuide { get; set; }
     public string? LastGuidePath { get; set; }

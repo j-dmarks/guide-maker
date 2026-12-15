@@ -4,8 +4,8 @@
         xmlns:ui="clr-namespace:GuideMaker.Ui"
         Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
         Title="Guide Maker" Height="840" Width="1180" MinWidth="760" MinHeight="520"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource WindowBg}"
-        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource TextPrimary}" UseLayoutRounding="True">
     <Window.InputBindings>
         <KeyBinding Key="N" Modifiers="Control" Command="New"/>
         <KeyBinding Key="O" Modifiers="Control" Command="Open"/>
@@ -19,7 +19,7 @@
 
     <DockPanel>
         <!-- Command bar (the title bar is coloured to match it) -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="14,10">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="14,10">
             <DockPanel x:Name="Toolbar" LastChildFill="False" SizeChanged="Toolbar_SizeChanged">
                 <Button x:Name="RecordButton" Style="{StaticResource PrimaryButton}" Click="Record_Click" AutomationProperties.Name="Record"
                         ToolTip="Start recording. Every click becomes a step.">
@@ -120,10 +120,10 @@
         </Border>
 
         <!-- "A new version is available" / "restart to finish updating" -->
-        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource AccentSoft}"
-                BorderBrush="#F6D8BC" BorderThickness="0,0,0,1" Padding="18,6,10,6">
+        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource AccentSoft}"
+                BorderBrush="{DynamicResource AccentSoftBorder}" BorderThickness="0,0,0,1" Padding="18,6,10,6">
             <DockPanel>
-                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource AccentStrong}"
+                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource AccentText}"
                            VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Click="HideBanner_Click"
                         ToolTip="Hide this message" AutomationProperties.Name="Hide the update message"/>
@@ -134,32 +134,32 @@
         </Border>
 
         <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="16,6">
-            <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" FontSize="12" Text="Ready" TextTrimming="CharacterEllipsis"/>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,6">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource Muted}" FontSize="12" Text="Ready" TextTrimming="CharacterEllipsis"/>
         </Border>
 
         <!-- Add to the end of the guide. Margins line it up with the cards' column. -->
-        <Border DockPanel.Dock="Bottom" Padding="41,9,55,10" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Padding="41,9,55,10" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" MaxWidth="1000">
-                <TextBlock Text="Add" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="Add" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource ToolButton}" Click="AddHeading_Click" AutomationProperties.Name="Section heading"
                         ToolTip="Start a new section. Step numbers start again at 1, and the next recording goes under it.">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8D2;" Foreground="{StaticResource Muted}"/>
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8D2;" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Section heading"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Click="AddNote_Click" AutomationProperties.Name="Text"
                         ToolTip="Extra instructions that don't need a screenshot (not numbered)">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE70B;" Foreground="{StaticResource Muted}"/>
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE70B;" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Text"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Click="AddGuide_Click" AutomationProperties.Name="Saved guide as a section..."
                         ToolTip="Add one or more saved guides to this one, each as its own section">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8E5;" Foreground="{StaticResource Muted}"/>
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8E5;" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Saved guide as a section..."/>
                     </StackPanel>
                 </Button>
@@ -177,7 +177,7 @@
                 <TextBox x:Name="TitleBox" Style="{StaticResource InlineEdit}" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold" Margin="-7,0" Padding="6,1"
                          AutomationProperties.Name="Guide title" ToolTip="Guide title. Click to change it."/>
-                <TextBlock x:Name="SummaryText" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+                <TextBlock x:Name="SummaryText" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
             </StackPanel>
 
             <!-- Steps -->
@@ -195,21 +195,21 @@
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Grid>
                                         <!-- The shadow is a separate layer so the card's text keeps its ClearType rendering. -->
-                                        <Border x:Name="shadow" CornerRadius="10" Background="{StaticResource Surface}">
+                                        <Border x:Name="shadow" CornerRadius="10" Background="{DynamicResource Surface}">
                                             <Border.Effect>
                                                 <DropShadowEffect BlurRadius="10" ShadowDepth="1" Direction="270" Opacity="0.07"/>
                                             </Border.Effect>
                                         </Border>
-                                        <Border x:Name="card" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}"
+                                        <Border x:Name="card" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"
                                                 BorderThickness="1" CornerRadius="10" Padding="16,14,14,16">
                                             <ContentPresenter/>
                                         </Border>
-                                        <Border x:Name="ring" CornerRadius="10" BorderBrush="{StaticResource Accent}" BorderThickness="2"
+                                        <Border x:Name="ring" CornerRadius="10" BorderBrush="{DynamicResource Accent}" BorderThickness="2"
                                                 Visibility="Collapsed" IsHitTestVisible="False"/>
                                     </Grid>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource BorderStrong}"/>
                                         </Trigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                             <Setter TargetName="shadow" Property="Visibility" Value="Collapsed"/>
@@ -219,8 +219,8 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Note">
                                             <Setter TargetName="shadow" Property="Visibility" Value="Collapsed"/>
-                                            <Setter TargetName="card" Property="Background" Value="{StaticResource NoteBg}"/>
-                                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource NoteBorder}"/>
+                                            <Setter TargetName="card" Property="Background" Value="{DynamicResource NoteBg}"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource NoteBorder}"/>
                                             <Setter TargetName="card" Property="Padding" Value="16,12,14,12"/>
                                         </DataTrigger>
                                         <Trigger Property="IsSelected" Value="True">
@@ -258,11 +258,11 @@
                                         <Setter Property="Height" Value="28"/>
                                         <Setter Property="CornerRadius" Value="14"/>
                                         <Setter Property="Margin" Value="0,1,8,0"/>
-                                        <Setter Property="Background" Value="{StaticResource Accent}"/>
+                                        <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Kind}" Value="Note">
                                                 <Setter Property="CornerRadius" Value="7"/>
-                                                <Setter Property="Background" Value="#E0E6EE"/>
+                                                <Setter Property="Background" Value="{DynamicResource NoteIconBg}"/>
                                                 <Setter Property="ToolTip" Value="Text (not numbered)"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="Heading">
@@ -286,7 +286,7 @@
                                                     <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
                                                     <Setter Property="FontWeight" Value="Normal"/>
                                                     <Setter Property="FontSize" Value="14"/>
-                                                    <Setter Property="Foreground" Value="#4A586C"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource NoteIconText}"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -335,8 +335,8 @@
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsCropped}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource AccentStrong}"/>
-                                                    <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
                                                     <Setter Property="ToolTip" Value="Change or undo the crop"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -357,8 +357,8 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <Border HorizontalAlignment="Left" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8"
-                                        Background="{StaticResource WindowBg}">
+                                <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8"
+                                        Background="{DynamicResource WindowBg}">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Style.Triggers>
@@ -372,7 +372,7 @@
                                            ui:RoundedClip.Radius="7" Cursor="Hand" ToolTip="Double-click to crop" MouseLeftButtonDown="Image_MouseDown"
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
                                 </Border>
-                                <TextBlock Text="Working out what was clicked..." Foreground="{StaticResource Muted}" FontStyle="Italic">
+                                <TextBlock Text="Working out what was clicked..." Foreground="{DynamicResource Muted}" FontStyle="Italic">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -392,13 +392,13 @@
 
             <!-- Empty state -->
             <StackPanel x:Name="EmptyState" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="0,0,0,48">
-                <Border Width="72" Height="72" CornerRadius="36" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center" Margin="0,0,0,18">
-                    <TextBlock Text="&#xE7C8;" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{StaticResource AccentStrong}"
+                <Border Width="72" Height="72" CornerRadius="36" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Center" Margin="0,0,0,18">
+                    <TextBlock Text="&#xE7C8;" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{DynamicResource AccentText}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <TextBlock Text="Record your first guide" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" FontSize="14" LineHeight="21"
+                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" LineHeight="21"
                            Text="Click Record, then do the task in the other application. Every click becomes a step with a screenshot and a description. Click Stop on the recording bar when you're done."/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                     <Button Style="{StaticResource PrimaryButton}" Click="Record_Click" AutomationProperties.Name="Start recording" MinHeight="36">

@@ -50,7 +50,7 @@
                 <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" ClipToBounds="True"
                         MouseLeftButtonDown="Overlay_MouseDown" MouseMove="Overlay_MouseMove" MouseLeftButtonUp="Overlay_MouseUp">
                     <Path x:Name="Mask" Fill="#A6000000" IsHitTestVisible="False"/>
-                    <Rectangle x:Name="Frame" Stroke="{StaticResource Accent}" IsHitTestVisible="False"/>
+                    <Rectangle x:Name="Frame" Stroke="{DynamicResource Accent}" IsHitTestVisible="False"/>
                 </Canvas>
             </Grid>
         </Viewbox>

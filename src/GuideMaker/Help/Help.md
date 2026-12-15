@@ -67,6 +67,7 @@ Click the crop button on a step, or double-click its screenshot.
 
 Click the gear button, or press `Ctrl+,`. You can choose:
 
+- Light or dark mode. **Use the Windows setting** (the default) follows Windows, even when you change it while Guide Maker is open. Guides you copy or export always have a white background, whichever you choose.
 - The folder for your guides, and the folder for PDFs and web pages.
 - What screenshots show, whether Guide Maker minimizes while you record, and the colour of the click highlight.
 - The PDF page size (Letter or A4), and a footer line such as your company name and support number.

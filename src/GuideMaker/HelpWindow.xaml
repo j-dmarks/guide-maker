@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
         Title="Guide Maker help" Width="1000" Height="780" MinWidth="720" MinHeight="460"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource WindowBg}"
-        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource TextPrimary}" UseLayoutRounding="True">
     <Window.Resources>
         <!-- Contents list: Windows 11 Settings-style entries with an accent pill on the selected one. -->
         <Style x:Key="ContentsItem" TargetType="ListBoxItem">
@@ -15,22 +15,22 @@
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="14,8" Margin="0,1">
                             <Grid>
-                                <Border x:Name="pill" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
+                                <Border x:Name="pill" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource Accent}"
                                         HorizontalAlignment="Left" Margin="-14,0,0,0" Visibility="Collapsed"/>
                                 <ContentPresenter/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{StaticResource SubtleFill}"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource SubtleFill}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface}"/>
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource Surface}"/>
                                 <Setter TargetName="pill" Property="Visibility" Value="Visible"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                 <Setter TargetName="bd" Property="BorderThickness" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -45,7 +45,7 @@
         <DockPanel DockPanel.Dock="Left" Width="236">
             <StackPanel DockPanel.Dock="Top" Margin="26,24,20,14">
                 <TextBlock Text="Help" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+                <TextBlock x:Name="VersionText" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
             </StackPanel>
             <Button DockPanel.Dock="Bottom" Style="{StaticResource LinkButton}" Content="Check for updates..." Margin="26,10,20,20"
                     HorizontalAlignment="Left" Click="CheckUpdates_Click" AutomationProperties.Name="Check for updates"/>

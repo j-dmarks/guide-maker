@@ -3,6 +3,11 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
+## 1.1.0
+
+- Dark mode. Guide Maker follows Windows' light or dark setting, and changes when Windows does. To choose for yourself, open Settings and pick Light or Dark under Appearance.
+- Guides you copy or export still have a white background in dark mode, so they look the same in emails and PDFs.
+
 ## 1.0.0
 
 The first numbered release.

@@ -47,7 +47,7 @@ public partial class HelpWindow : Window
     public HelpWindow()
     {
         InitializeComponent();
-        TitleBar.Apply(this, Color.FromRgb(0xF4, 0xF5, 0xF7), Color.FromRgb(0x1B, 0x1F, 0x24));
+        TitleBar.Follow(this, "WindowBg");
         VersionText.Text = $"Guide Maker {UpdateService.Format(UpdateService.CurrentVersion)}";
         Build(LoadText());
         AddAbout();
@@ -177,13 +177,12 @@ public partial class HelpWindow : Window
         else id = Regex.Replace(heading.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
 
         _part = new StackPanel();
-        var block = new Border
+        var block = Live(new Border
         {
             Child = _part,
-            BorderBrush = Brush("Border"),
             BorderThickness = new Thickness(0, _parts.Count == 0 ? 0 : 1, 0, 0),
             Padding = new Thickness(0, _parts.Count == 0 ? 0 : 26, 0, 14),
-        };
+        }, Border.BorderBrushProperty, "Border");
         _part.Children.Add(new TextBlock
         {
             Text = heading,
@@ -212,17 +211,17 @@ public partial class HelpWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         FrameworkElement marker = number is null
-            ? new TextBlock { Text = "•", FontSize = 16, Foreground = Brush("Accent"), Width = 20, Margin = new Thickness(4, -1, 0, 0) }
-            : new Border
+            ? Live(new TextBlock { Text = "•", FontSize = 16, Width = 20, Margin = new Thickness(4, -1, 0, 0) }, TextBlock.ForegroundProperty, "Accent")
+            : Live(new Border
             {
-                Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Brush("AccentSoft"),
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(11),
                 Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock
+                Child = Live(new TextBlock
                 {
-                    Text = number, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("AccentStrong"),
+                    Text = number, FontSize = 12, FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
+                }, TextBlock.ForegroundProperty, "AccentText"),
+            }, Border.BackgroundProperty, "AccentSoft");
         var body = Text(text);
         Grid.SetColumn(body, 1);
         grid.Children.Add(marker);
@@ -233,19 +232,19 @@ public partial class HelpWindow : Window
     private FrameworkElement Tip(string text)
     {
         var panel = new DockPanel();
-        var icon = new TextBlock
+        var icon = Live(new TextBlock
         {
             Text = "", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 16,
-            Foreground = Brush("Muted"), Margin = new Thickness(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top,
-        };
+            Margin = new Thickness(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+        }, TextBlock.ForegroundProperty, "Muted");
         panel.Children.Add(icon);
         panel.Children.Add(Text(text));
-        return new Border
+        return Card(new Border
         {
-            Background = Brush("NoteBg"), BorderBrush = Brush("NoteBorder"), BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 11, 16, 11), Margin = new Thickness(0, 2, 0, 14),
             Child = panel,
-        };
+        }, "NoteBg", "NoteBorder");
     }
 
     private void TableRow(string line)
@@ -257,17 +256,17 @@ public partial class HelpWindow : Window
             _table = new Grid();
             _table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _table.ColumnDefinitions.Add(new ColumnDefinition());
-            Add(new Border
+            Add(Card(new Border
             {
-                Background = Brush("Surface"), BorderBrush = Brush("Border"), BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 2, 0, 14), Child = _table,
-            });
+            }, "Surface", "Border"));
         }
         int row = _table.RowDefinitions.Count;
         _table.RowDefinitions.Add(new RowDefinition());
         if (row > 0)
         {
-            var rule = new Border { BorderBrush = Brush("Border"), BorderThickness = new Thickness(0, 1, 0, 0) };
+            var rule = Live(new Border { BorderThickness = new Thickness(0, 1, 0, 0) }, Border.BorderBrushProperty, "Border");
             Grid.SetRow(rule, row);
             Grid.SetColumnSpan(rule, 2);
             _table.Children.Add(rule);
@@ -306,17 +305,18 @@ public partial class HelpWindow : Window
         return block;
     }
 
-    private Inline KeyCap(string key) => new InlineUIContainer(new Border
+    private Inline KeyCap(string key) => new InlineUIContainer(Card(new Border
     {
-        Background = Brush("Surface"), BorderBrush = Brush("BorderStrong"), BorderThickness = new Thickness(1, 1, 1, 2),
+        BorderThickness = new Thickness(1, 1, 1, 2),
         CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 0, 1, 0),
         Child = new TextBlock { Text = key, FontSize = 12, FontWeight = FontWeights.SemiBold },
-    })
+    }, "Surface", "BorderStrong"))
     { BaselineAlignment = BaselineAlignment.Center };
 
     private Hyperlink Link(string text, string url)
     {
-        var link = new Hyperlink(new Run(text)) { NavigateUri = new Uri(url), Foreground = Brush("AccentStrong") };
+        var link = new Hyperlink(new Run(text)) { NavigateUri = new Uri(url) };
+        link.SetResourceReference(TextElement.ForegroundProperty, "AccentText");
         link.RequestNavigate += (_, e) => OpenUrl(e.Uri.AbsoluteUri);
         return link;
     }
@@ -327,7 +327,15 @@ public partial class HelpWindow : Window
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Couldn't open the web page", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
-    private Brush Brush(string key) => (Brush)FindResource(key);
+    // Colours are set as resource references, not copied, so the page changes with light and dark mode.
+    private static T Live<T>(T element, DependencyProperty property, string key) where T : FrameworkElement
+    {
+        element.SetResourceReference(property, key);
+        return element;
+    }
+
+    private static Border Card(Border border, string backgroundKey, string borderKey) =>
+        Live(Live(border, Border.BackgroundProperty, backgroundKey), Border.BorderBrushProperty, borderKey);
 
     // ---------------- About ----------------
 
@@ -346,7 +354,7 @@ public partial class HelpWindow : Window
         var details = new StackPanel();
         Grid.SetColumn(details, 1);
         details.Children.Add(new TextBlock { Text = "Guide Maker", FontFamily = (FontFamily)FindResource("DisplayFont"), FontSize = 18, FontWeight = FontWeights.SemiBold });
-        details.Children.Add(new TextBlock { Text = $"Version {version}", Foreground = Brush("Muted"), Margin = new Thickness(0, 2, 0, 12) });
+        details.Children.Add(Live(new TextBlock { Text = $"Version {version}", Margin = new Thickness(0, 2, 0, 12) }, TextBlock.ForegroundProperty, "Muted"));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var check = new Button { Content = "Check for updates...", Style = (Style)FindResource("ToolButton") };
         check.Click += CheckUpdates_Click;
@@ -357,15 +365,15 @@ public partial class HelpWindow : Window
         details.Children.Add(buttons);
         card.Children.Add(details);
 
-        Add(new Border
+        Add(Card(new Border
         {
-            Background = Brush("Surface"), BorderBrush = Brush("Border"), BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 2, 0, 14),
             Child = card,
-        });
+        }, "Surface", "Border"));
         var credits = Text($"Guide Maker's code and releases are on GitHub at [github.com/{UpdateService.Repository}]({UpdateService.RepositoryPage}). " +
                            "PDFs are made with PDFsharp-MigraDoc, used under the MIT licence.");
-        credits.Foreground = Brush("Muted");
+        credits.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Add(credits);
     }
 

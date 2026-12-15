@@ -11,6 +11,23 @@ namespace GuideMaker.Ui;
 /// </summary>
 public static class TitleBar
 {
+    /// <summary>
+    /// Colours the title bar like the palette colour <paramref name="captionKey"/> (such as "Surface" or "WindowBg"),
+    /// and again whenever the app switches between light and dark mode.
+    /// </summary>
+    public static void Follow(Window window, string captionKey)
+    {
+        void Update()
+        {
+            var caption = (window.TryFindResource(captionKey) as SolidColorBrush)?.Color ?? Colors.White;
+            var text = (window.TryFindResource("TextPrimary") as SolidColorBrush)?.Color ?? Colors.Black;
+            Apply(window, caption, text, Theme.IsDark);
+        }
+        Update();
+        Theme.Changed += Update;
+        window.Closed += (_, _) => Theme.Changed -= Update;
+    }
+
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWA_CAPTION_COLOR = 35;

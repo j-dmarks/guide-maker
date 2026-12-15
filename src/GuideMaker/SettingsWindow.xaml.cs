@@ -33,15 +33,22 @@ public partial class SettingsWindow : Window
 
     private readonly AppSettings _settings;
     private readonly string? _exePath;
+    private readonly Appearance _appearanceBefore;
 
     public AppSettings Result => _settings;
 
     public SettingsWindow(AppSettings current, string? exePath)
     {
         InitializeComponent();
-        TitleBar.Apply(this, Color.FromRgb(0xF4, 0xF5, 0xF7), Color.FromRgb(0x1B, 0x1F, 0x24));
+        TitleBar.Follow(this, "WindowBg");
         _settings = current.Clone();
         _exePath = exePath;
+        _appearanceBefore = Theme.Choice;
+        // Light or dark mode shows straight away so you can see it; Cancel (or closing the window) puts it back.
+        Closed += (_, _) => { if (DialogResult != true) Theme.Use(_appearanceBefore); };
+        AppearanceHint.Text = "\"Use the Windows setting\" follows Windows (Settings > Personalization > Colors), which is set to " +
+                              (Theme.WindowsUsesDarkMode() ? "dark" : "light") +
+                              " right now. Guides you copy or export always have a white background.";
         HighlightBox.ItemsSource = Highlights;
         ShowValues(_settings);
         UpdateAssociation();
@@ -61,6 +68,7 @@ public partial class SettingsWindow : Window
 
     private void ShowValues(AppSettings s)
     {
+        AppearanceBox.SelectedIndex = (int)s.Appearance;
         GuideFolderBox.Text = s.GuideFolder ?? "";
         ExportFolderBox.Text = s.ExportFolder ?? "";
         ReopenBox.IsChecked = s.ReopenLastGuide;
@@ -77,6 +85,7 @@ public partial class SettingsWindow : Window
 
     private void ReadValues(AppSettings s)
     {
+        s.Appearance = SelectedAppearance;
         s.GuideFolder = Clean(GuideFolderBox.Text);
         s.ExportFolder = Clean(ExportFolderBox.Text);
         s.ReopenLastGuide = ReopenBox.IsChecked == true;
@@ -88,6 +97,13 @@ public partial class SettingsWindow : Window
         s.PdfFooter = string.IsNullOrWhiteSpace(FooterBox.Text) ? null : FooterBox.Text.Trim();
         s.AfterExport = (AfterExport)Math.Max(0, AfterExportBox.SelectedIndex);
         s.CheckForUpdates = UpdatesBox.IsChecked == true;
+    }
+
+    private Appearance SelectedAppearance => (Appearance)Math.Max(0, AppearanceBox.SelectedIndex);
+
+    private void Appearance_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsInitialized) Theme.Use(SelectedAppearance);
     }
 
     private static string? Clean(string text)

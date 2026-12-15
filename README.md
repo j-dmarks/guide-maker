@@ -65,7 +65,7 @@ other people have it open from a shared folder. The `.old` file is deleted at a 
 | Web email | **Copy for web email** embeds images inside the HTML, for Gmail, Outlook on the web and the new Outlook. |
 | PDF / HTML | **Export** → **PDF document...** (Letter or A4, page numbers) or **Web page (HTML)...** (one self-contained file). |
 | Save | **Save...** writes a `.guide` file (a zip with the steps and screenshots) to edit later. |
-| Settings | The gear button (or Ctrl+,). **Guide folder**: where Open and Save start. **Export folder**: where PDFs and web pages go (empty: next to the guide). **Open the last guide** at startup. **Open .guide files by double-clicking**: sets up the file type for your Windows account (no admin needed) and gives the files the app's icon. **Screenshots** / **Web page only** defaults (the toolbar choices are remembered too). **Minimize while recording**. **Click highlight** colour, or none. **PDF page size** (Letter or A4) and a **PDF footer** line such as your company name and support number. **After exporting**: ask, open the file, show it in File Explorer, or do nothing. Settings are kept per Windows user in `%APPDATA%\GuideMaker\settings.json`, so everyone running the shared exe has their own. |
+| Settings | The gear button (or Ctrl+,). **Light or dark mode**: follow Windows (the default, and it changes when Windows does), or always light or dark. Copied and exported guides always have a white background. **Guide folder**: where Open and Save start. **Export folder**: where PDFs and web pages go (empty: next to the guide). **Open the last guide** at startup. **Open .guide files by double-clicking**: sets up the file type for your Windows account (no admin needed) and gives the files the app's icon. **Screenshots** / **Web page only** defaults (the toolbar choices are remembered too). **Minimize while recording**. **Click highlight** colour, or none. **PDF page size** (Letter or A4) and a **PDF footer** line such as your company name and support number. **After exporting**: ask, open the file, show it in File Explorer, or do nothing. Settings are kept per Windows user in `%APPDATA%\GuideMaker\settings.json`, so everyone running the shared exe has their own. |
 | Help | The **?** button: **How to use Guide Maker** (F1), **Keyboard shortcuts**, **Check for updates...**, **Release notes** (GitHub) and **About** (the version). |
 | Updates | Once a day at startup (Settings → **Check for updates when Guide Maker starts**, on by default), a bar says when a newer version is on GitHub. **Update...** shows what's new; **Update now** downloads and installs it; **Restart now** starts it. Nothing is installed without asking. If you can't change files in the exe's folder, it offers the download page instead. |
 
@@ -82,8 +82,11 @@ other people have it open from a shared folder. The `.old` file is deleted at a 
 - `Settings/AppSettings.cs` – the settings file; `Settings/FileAssociation.cs` – the .guide file type (HKEY_CURRENT_USER\Software\Classes); `SettingsWindow.xaml` – the settings page.
 - `Updates/UpdateService.cs` – the version, asking GitHub for the latest release, downloading, checking and swapping the exe; `UpdateWindow.xaml` – what's new, progress, restart.
 - `HelpWindow.xaml` – the help, written in `Help/Help.md` (a small subset of Markdown, built into the exe). Edit that file to change the help.
-- `Themes/Theme.xaml` – the app's colours, fonts and control styles (buttons, switch, drop-down, menus, tooltips, scroll bars, progress bar).
-  `Ui/TitleBar.cs` colours the Windows 11 title bar to match (white for the main window, dark for the crop window).
+- `Themes/Theme.xaml` – the app's light colours, fonts and control styles (buttons, switch, drop-down, menus, tooltips, scroll bars, progress bar).
+  `Themes/Dark.xaml` has the same colour keys with dark values; `Ui/Theme.cs` adds it on top for dark mode (and removes it for light), following the
+  setting or Windows' "app mode" (`AppsUseLightTheme`), which it re-reads whenever Windows says its settings changed. Refer to palette colours with
+  `DynamicResource` (or `SetResourceReference` in code) so they switch while windows are open; a `StaticResource` colour stays light.
+  `Ui/TitleBar.cs` colours the Windows 11 title bar to match, and again on each switch (the crop window and recording bar are always dark).
 
 ## Notes
 

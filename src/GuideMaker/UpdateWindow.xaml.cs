@@ -36,7 +36,7 @@ public partial class UpdateWindow : Window
     public UpdateWindow(ReleaseInfo? known = null)
     {
         InitializeComponent();
-        TitleBar.Apply(this, Colors.White, Color.FromRgb(0x1B, 0x1F, 0x24));
+        TitleBar.Follow(this, "Surface");
         if (known is not null) ShowAvailable(known);
         else
         {

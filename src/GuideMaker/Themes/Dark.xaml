@@ -1,0 +1,34 @@
+<!-- Dark mode: the same keys as the light palette at the top of Theme.xaml. Ui/Theme.cs adds this dictionary
+     after Theme.xaml to switch to dark mode, and removes it to switch back. Guides you copy or export are not
+     affected: they always have a white background. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Accent" Color="#FF7A00"/>
+    <SolidColorBrush x:Key="AccentStrong" Color="#E06500"/>
+    <SolidColorBrush x:Key="AccentText" Color="#FF9A42"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#3B2A1B"/>
+    <SolidColorBrush x:Key="AccentSoftBorder" Color="#5A3C22"/>
+    <SolidColorBrush x:Key="RecordRed" Color="#D93025"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#4A2320"/>
+
+    <SolidColorBrush x:Key="WindowBg" Color="#1C1D20"/>
+    <SolidColorBrush x:Key="Surface" Color="#27292D"/>
+    <SolidColorBrush x:Key="NoteBg" Color="#232830"/>
+    <SolidColorBrush x:Key="NoteBorder" Color="#363D48"/>
+    <SolidColorBrush x:Key="NoteIconBg" Color="#38404C"/>
+    <SolidColorBrush x:Key="NoteIconText" Color="#C3CCD8"/>
+    <SolidColorBrush x:Key="Border" Color="#36393F"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#4C5058"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#E8EAED"/>
+    <SolidColorBrush x:Key="Muted" Color="#A9AEB6"/>
+    <SolidColorBrush x:Key="Faint" Color="#80868F"/>
+    <SolidColorBrush x:Key="HoverOverlay" Color="#17FFFFFF"/>
+    <SolidColorBrush x:Key="PressedOverlay" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="FieldHover" Color="#0FFFFFFF"/>
+    <SolidColorBrush x:Key="SubtleFill" Color="#313439"/>
+    <SolidColorBrush x:Key="ItemHover" Color="#3A3D43"/>
+    <SolidColorBrush x:Key="ScrollbarThumb" Color="#50545C"/>
+    <SolidColorBrush x:Key="ScrollbarThumbHover" Color="#6A6F78"/>
+    <SolidColorBrush x:Key="ScrollbarThumbDrag" Color="#838993"/>
+    <SolidColorBrush x:Key="SwitchOnHover" Color="#F07A1A"/>
+</ResourceDictionary>

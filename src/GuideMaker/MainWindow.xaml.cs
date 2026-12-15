@@ -28,8 +28,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        Theme.Use(_settings.Appearance); // before the window is built, so it opens in the right colours
         InitializeComponent();
-        TitleBar.Apply(this, Colors.White, Color.FromRgb(0x1B, 0x1F, 0x24));
+        TitleBar.Follow(this, "Surface");
         _recorder = new Recorder(Dispatcher);
         _recorder.StepCaptured += _ => UpdateBar();
         ShowRecordingChoices();
@@ -191,6 +192,7 @@ public partial class MainWindow : Window
         var dlg = new SettingsWindow(_settings, Environment.ProcessPath) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settings = dlg.Result;
+        Theme.Use(_settings.Appearance);
         ShowRecordingChoices();
         SetStatus(_settings.Save() ? "Settings saved." : $"Settings changed, but they could not be saved to {AppSettings.FilePath}.");
     }
