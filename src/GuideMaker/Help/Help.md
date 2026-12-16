@@ -7,8 +7,8 @@ Click **Record** and do the task in any program or website. Every click becomes 
 ### What a guide is made of
 
 - **Steps** are numbered and have a screenshot.
-- **Section headings** split a long task into parts. Step numbers start again at 1 after each heading.
-- **Text** is extra instructions without a screenshot, such as a tip or a warning.
+- **Section headings** split a long task into parts, and **sub-sections** split a section. Step numbers start again at 1 after each heading.
+- **Text** is extra instructions without a screenshot. A **tip** is text in a shaded box with a lightbulb.
 
 ## Record a guide {#record}
 
@@ -25,9 +25,9 @@ To add more steps later, click **Record** again. New steps go at the end of the 
 
 ## Edit steps {#edit}
 
-- Click a description to change it. Put the names of buttons and menus in "quotes": they're shown in **bold** in emails and PDFs.
+- Click a description to change it. Put the names of buttons and menus in "quotes": they're shown in **bold** in emails and PDFs. You can also format text yourself: see [Format text](#format).
 - Use the arrows on a step to move it up or down, and the delete button to remove it. You can also select a step and press `Delete`.
-- The **+** button on a step adds a section heading, text, or a numbered step without a screenshot, below or above it.
+- The **+** button on a step adds a section or sub-section heading, text, a tip, or a numbered step without a screenshot, below or above it.
 - Click the guide's title at the top to rename it. PDFs and saved files are named after it.
 
 ## Sections and text {#sections}
@@ -35,8 +35,25 @@ To add more steps later, click **Record** again. New steps go at the end of the 
 Use sections when a task has several parts, for example "Create the account" and "Set the permissions".
 
 - **Add: Section heading** (at the bottom of the window) adds a heading at the end. Type its name, then click **Record** to record the steps that go under it.
+- **Add: Sub-section** adds a smaller heading, for a part of a section. In a PDF handbook's contents it's indented under its section. To change a heading between a section and a sub-section, click the button next to the arrows on the heading.
 - **Add: Text** adds a note at the end. Press `Enter` for a new line.
+- **Add: Tip** adds a tip. To turn text into a tip, or a tip back into text, click the lightbulb button on it.
 - **Add: Saved guide as a section...** adds guides you saved earlier, each under its own heading. You can select several at once. Guides named "1. ...", "2. ..." are added in number order.
+
+## Format text {#format}
+
+Steps, text and tips can have **bold**, *italic* and underlined words, and bulleted or numbered lists. Click in the text and the formatting buttons appear under it, or use the keyboard:
+
+| `Ctrl+B` | Bold |
+| `Ctrl+I` | Italic |
+| `Ctrl+U` | Underline |
+| `Ctrl+Shift+L` | Bulleted list |
+| `Ctrl+Shift+N` | Numbered list |
+| `Tab` | In a list: put the item under the one above it. `Shift+Tab` takes it back out. |
+
+The formatting shows in emails, web pages and PDFs. Text you paste in keeps its words but not its fonts and colours.
+
+> A guide with formatting still opens in older versions of Guide Maker, without the formatting. If you change it there, the formatting is lost from the text you changed.
 
 ## Crop a screenshot {#crop}
 
@@ -51,8 +68,18 @@ Click the crop button on a step, or double-click its screenshot.
 
 | **Copy all** | Copies the whole guide, text and screenshots. Paste it into an email in Outlook, or into Word or OneNote. |
 | **Copy for web email** | The same, for Gmail, Outlook on the web and the new Outlook. |
-| **Export: PDF document** | A PDF with page numbers. Choose the page size and add a footer line in Settings. |
+| **Export: PDF handbook** | A PDF like a printed handbook: a coloured band with the title across the top of each page, a contents page with page numbers, numbered steps with small screenshots beside them, and tips in shaded boxes. |
+| **Export: PDF step by step** | A PDF with each step and its screenshot one after another, and page numbers. |
 | **Export: Web page** | A single .html file with the screenshots inside it. |
+
+Choose the page size and add a footer line for both kinds of PDF in Settings.
+
+### PDF handbooks
+
+- The contents page lists every section and sub-section with its page number. Click an entry to go to that page. It's left out when a guide has fewer than two headings.
+- Choose the colour of the band and the tips, and add your logo to the contents page, in **Settings** under **PDF and export**.
+- Small screenshots, such as a cropped menu or dialog box, go beside their step, and bigger ones go underneath. To put a screenshot beside its step, crop it down to what matters.
+- Button names in "quotes" are shown in bold without the quote marks.
 
 > Screenshots show whatever was on the screen. Check them for customer details and other private information before you send a guide.
 
@@ -71,6 +98,7 @@ Click the gear button, or press `Ctrl+,`. You can choose:
 - The folder for your guides, and the folder for PDFs and web pages.
 - What screenshots show, whether Guide Maker minimizes while you record, and the colour of the click highlight.
 - The PDF page size (Letter or A4), and a footer line such as your company name and support number.
+- The colour and logo for PDF handbooks.
 - What happens after exporting, and whether Guide Maker checks for updates.
 
 Settings are saved for your Windows account, so everyone who uses the same copy of Guide Maker has their own.
@@ -82,6 +110,7 @@ Settings are saved for your Windows account, so everyone who uses the same copy 
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+C` | Copy all. `Ctrl+C` works too when you're not editing text. |
 | `Ctrl+A` | Select all steps, when you're not editing text |
+| `Ctrl+B`, `Ctrl+I`, `Ctrl+U` | Bold, italic, underline, while you're editing a step, text or tip |
 | `Delete` | Delete the selected step |
 | `Ctrl+,` | Settings |
 | `F1` | Help |

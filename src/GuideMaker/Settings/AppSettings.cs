@@ -36,6 +36,12 @@ public sealed class AppSettings
 
     public bool PdfA4 { get; set; }
     public string? PdfFooter { get; set; }
+
+    /// <summary>Colour of a PDF handbook's title band and headings, as #RRGGBB.</summary>
+    public string HandbookColor { get; set; } = DefaultHandbookColor;
+
+    /// <summary>Picture shown on a PDF handbook's contents page: a copy kept with the settings (see <see cref="LogoPath"/>).</summary>
+    public bool HandbookLogo { get; set; }
     public AfterExport AfterExport { get; set; } = AfterExport.Ask;
 
     /// <summary>Ask GitHub for a newer version when the app starts (at most once a day).</summary>
@@ -43,6 +49,7 @@ public sealed class AppSettings
     public DateTimeOffset? LastUpdateCheck { get; set; }
 
     public const string DefaultHighlight = "#FF7A00";
+    public const string DefaultHandbookColor = "#E06500";
     public const string NoHighlight = "None";
 
     /// <summary>The settings file. Tests point this somewhere else.</summary>
@@ -83,12 +90,27 @@ public sealed class AppSettings
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
+    /// <summary>Where the handbook logo is kept: a copy, so it still works if the original moves.</summary>
+    public static string LogoPath => Path.Combine(Path.GetDirectoryName(FilePath)!, "logo.png");
+
+    /// <summary>The handbook logo to use, or null if there isn't one.</summary>
+    public string? UsableLogo() => HandbookLogo && File.Exists(LogoPath) ? LogoPath : null;
+
     /// <summary>The folder if it is set and can be reached right now, otherwise null.</summary>
     public static string? Usable(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return null;
         try { return Directory.Exists(folder) ? folder : null; }
         catch { return null; }
+    }
+
+    /// <summary>A colour typed as #RRGGBB, RRGGBB or #RGB, as "#RRGGBB"; null if it isn't one.</summary>
+    public static string? NormalizeColor(string? text)
+    {
+        string t = (text ?? "").Trim().TrimStart('#');
+        if (t.Length == 3) t = string.Concat(t.Select(c => $"{c}{c}"));
+        if (t.Length != 6 || !t.All(Uri.IsHexDigit)) return null;
+        return "#" + t.ToUpperInvariant();
     }
 
     /// <summary>The highlight colour, or null for no highlight.</summary>

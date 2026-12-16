@@ -100,7 +100,12 @@
                     </StackPanel>
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="PDF document..." Click="ExportPdf_Click">
+                            <MenuItem Header="PDF handbook..." Click="ExportHandbook_Click"
+                                      ToolTip="A document with a contents page, your colour band and logo, and compact numbered steps">
+                                <MenuItem.Icon><TextBlock Text="&#xE736;"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="PDF step by step..." Click="ExportPdf_Click"
+                                      ToolTip="One step after another, each with its screenshot">
                                 <MenuItem.Icon><TextBlock Text="&#xEA90;"/></MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="Web page (HTML)..." Click="ExportHtml_Click" ToolTip="A single self-contained web page">
@@ -140,13 +145,20 @@
 
         <!-- Add to the end of the guide. Margins line it up with the cards' column. -->
         <Border DockPanel.Dock="Bottom" Padding="41,9,55,10" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" MaxWidth="1000">
+            <WrapPanel Orientation="Horizontal" MaxWidth="1000">
                 <TextBlock Text="Add" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource ToolButton}" Click="AddHeading_Click" AutomationProperties.Name="Section heading"
                         ToolTip="Start a new section. Step numbers start again at 1, and the next recording goes under it.">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE8D2;" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Section heading"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="AddSubsection_Click" AutomationProperties.Name="Sub-section"
+                        ToolTip="A smaller heading inside a section. Indented under its section in a PDF's contents.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE290;" Foreground="{DynamicResource Muted}"/>
+                        <TextBlock Text="Sub-section"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Click="AddNote_Click" AutomationProperties.Name="Text"
@@ -156,6 +168,13 @@
                         <TextBlock Text="Text"/>
                     </StackPanel>
                 </Button>
+                <Button Style="{StaticResource ToolButton}" Click="AddTip_Click" AutomationProperties.Name="Tip"
+                        ToolTip="A tip, in a shaded box with a lightbulb">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE82F;" Foreground="{DynamicResource Muted}"/>
+                        <TextBlock Text="Tip"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource ToolButton}" Click="AddGuide_Click" AutomationProperties.Name="Saved guide as a section..."
                         ToolTip="Add one or more saved guides to this one, each as its own section">
                     <StackPanel Orientation="Horizontal">
@@ -163,7 +182,7 @@
                         <TextBlock Text="Saved guide as a section..."/>
                     </StackPanel>
                 </Button>
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <Grid>
@@ -223,6 +242,13 @@
                                             <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource NoteBorder}"/>
                                             <Setter TargetName="card" Property="Padding" Value="16,12,14,12"/>
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsTipNote}" Value="True">
+                                            <Setter TargetName="card" Property="Background" Value="{DynamicResource TipBg}"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource TipBorder}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSubsection}" Value="True">
+                                            <Setter TargetName="card" Property="Padding" Value="34,4,14,4"/>
+                                        </DataTrigger>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="ring" Property="Visibility" Value="Visible"/>
                                         </Trigger>
@@ -233,6 +259,9 @@
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                 <Setter Property="Margin" Value="0,16,0,6"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSubsection}" Value="True">
+                                <Setter Property="Margin" Value="0,8,0,4"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -248,9 +277,10 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Number for steps, an icon for text, an accent bar for section headings -->
+                            <!-- Number for steps, an icon for text (a lightbulb for tips), an accent bar for section headings -->
                             <Border VerticalAlignment="Top">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -265,11 +295,21 @@
                                                 <Setter Property="Background" Value="{DynamicResource NoteIconBg}"/>
                                                 <Setter Property="ToolTip" Value="Text (not numbered)"/>
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsTipNote}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource TipIconBg}"/>
+                                                <Setter Property="ToolTip" Value="Tip (shown in a shaded box with a lightbulb)"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                                 <Setter Property="Width" Value="4"/>
                                                 <Setter Property="Height" Value="28"/>
                                                 <Setter Property="CornerRadius" Value="2"/>
                                                 <Setter Property="Margin" Value="0,4,10,0"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSubsection}" Value="True">
+                                                <Setter Property="Width" Value="3"/>
+                                                <Setter Property="Height" Value="22"/>
+                                                <Setter Property="Margin" Value="0,5,10,0"/>
+                                                <Setter Property="Background" Value="{DynamicResource Faint}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -288,6 +328,10 @@
                                                     <Setter Property="FontSize" Value="14"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource NoteIconText}"/>
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsTipNote}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE82F;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TipIconText}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                 </DataTrigger>
@@ -297,29 +341,79 @@
                                 </TextBlock>
                             </Border>
 
-                            <TextBox x:Name="DescBox" Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                                     TextWrapping="Wrap" VerticalAlignment="Top" AutomationProperties.Name="Description">
+                            <!-- Headings are plain text; steps and text can be formatted. -->
+                            <TextBox x:Name="HeadingBox" Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                     TextWrapping="Wrap" VerticalAlignment="Top" AutomationProperties.Name="Heading">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource InlineEdit}">
-                                        <Setter Property="FontSize" Value="15"/>
-                                        <Setter Property="AcceptsReturn" Value="False"/>
-                                        <Setter Property="ToolTip" Value="Click to edit the description"/>
+                                        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+                                        <Setter Property="FontSize" Value="21"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="ToolTip" Value="Section heading. Step numbers start again at 1 after it."/>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Kind}" Value="Heading">
-                                                <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-                                                <Setter Property="FontSize" Value="21"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                                <Setter Property="ToolTip" Value="Section heading. Step numbers start again at 1 after it."/>
+                                                <Setter Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Note">
-                                                <Setter Property="FontSize" Value="14.5"/>
-                                                <Setter Property="AcceptsReturn" Value="True"/>
-                                                <Setter Property="ToolTip" Value="Extra instructions (not numbered). Press Enter for a new line."/>
+                                            <DataTrigger Binding="{Binding IsSubsection}" Value="True">
+                                                <Setter Property="FontSize" Value="17"/>
+                                                <Setter Property="ToolTip" Value="Sub-section heading. Step numbers start again at 1 after it."/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBox.Style>
                             </TextBox>
+                            <ui:RichEdit x:Name="DescBox" Grid.Column="1" VerticalAlignment="Top" AutomationProperties.Name="Description">
+                                <ui:RichEdit.Style>
+                                    <Style TargetType="ui:RichEdit" BasedOn="{StaticResource InlineRichEdit}">
+                                        <Setter Property="FontSize" Value="15"/>
+                                        <Setter Property="ToolTip" Value="Click to edit. Ctrl+B bold, Ctrl+I italic, Ctrl+U underline."/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Heading">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Note">
+                                                <Setter Property="FontSize" Value="14.5"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:RichEdit.Style>
+                            </ui:RichEdit>
+
+                            <!-- Formatting buttons, while you're typing in the text -->
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="3,4,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=DescBox}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Button Style="{StaticResource FormatButton}" Command="EditingCommands.ToggleBold" CommandTarget="{Binding ElementName=DescBox}"
+                                        Tag="{Binding IsBold, ElementName=DescBox}" AutomationProperties.Name="Bold" ToolTip="Bold (Ctrl+B)">
+                                    <TextBlock Text="B" FontFamily="{StaticResource UiFont}" FontWeight="Bold" FontSize="14"/>
+                                </Button>
+                                <Button Style="{StaticResource FormatButton}" Command="EditingCommands.ToggleItalic" CommandTarget="{Binding ElementName=DescBox}"
+                                        Tag="{Binding IsItalic, ElementName=DescBox}" AutomationProperties.Name="Italic" ToolTip="Italic (Ctrl+I)">
+                                    <TextBlock Text="I" FontFamily="Georgia" FontStyle="Italic" FontSize="15"/>
+                                </Button>
+                                <Button Style="{StaticResource FormatButton}" Command="EditingCommands.ToggleUnderline" CommandTarget="{Binding ElementName=DescBox}"
+                                        Tag="{Binding IsUnderline, ElementName=DescBox}" AutomationProperties.Name="Underline" ToolTip="Underline (Ctrl+U)">
+                                    <TextBlock Text="U" FontFamily="{StaticResource UiFont}" TextDecorations="Underline" FontSize="14"/>
+                                </Button>
+                                <Rectangle Width="1" Height="16" Fill="{DynamicResource Border}" Margin="6,0,8,0"/>
+                                <Button Style="{StaticResource FormatButton}" Command="EditingCommands.ToggleBullets" CommandTarget="{Binding ElementName=DescBox}"
+                                        Tag="{Binding IsBulleted, ElementName=DescBox}" Content="&#xE8FD;" AutomationProperties.Name="Bulleted list"
+                                        ToolTip="Bulleted list (Ctrl+Shift+L). Tab puts an item under the one above it; Shift+Tab takes it back out."/>
+                                <Button Style="{StaticResource FormatButton}" Command="EditingCommands.ToggleNumbering" CommandTarget="{Binding ElementName=DescBox}"
+                                        Tag="{Binding IsNumbered, ElementName=DescBox}" AutomationProperties.Name="Numbered list"
+                                        ToolTip="Numbered list (Ctrl+Shift+N). Tab puts an item under the one above it; Shift+Tab takes it back out.">
+                                    <TextBlock Text="1." FontFamily="{StaticResource UiFont}" FontSize="13" FontWeight="SemiBold"/>
+                                </Button>
+                            </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Top">
                                 <Button Style="{StaticResource IconButton}" Content="&#xE70E;" AutomationProperties.Name="Move up" ToolTip="Move up" Click="MoveUp_Click"/>
@@ -343,11 +437,50 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Style="{StaticResource IconButton}" Content="&#xE710;" AutomationProperties.Name="Insert" ToolTip="Insert a section heading or text here" Click="Insert_Click"/>
+                                <Button Content="&#xE290;" Click="ToggleSubsection_Click">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Setter Property="AutomationProperties.Name" Value="Make it a sub-section"/>
+                                            <Setter Property="ToolTip" Value="Make this a sub-section: a smaller heading, indented under the section above it in a PDF's contents"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Heading">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsSubsection}" Value="True">
+                                                    <Setter Property="Content" Value="&#xE291;"/>
+                                                    <Setter Property="AutomationProperties.Name" Value="Make it a section"/>
+                                                    <Setter Property="ToolTip" Value="Make this a section heading again"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="&#xE82F;" Click="ToggleTip_Click">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Setter Property="AutomationProperties.Name" Value="Make it a tip"/>
+                                            <Setter Property="ToolTip" Value="Make this a tip: shown in a shaded box with a lightbulb"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Note">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsTipNote}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TipIconText}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource TipIconBg}"/>
+                                                    <Setter Property="AutomationProperties.Name" Value="Make it ordinary text"/>
+                                                    <Setter Property="ToolTip" Value="Make this ordinary text again"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE710;" AutomationProperties.Name="Insert" ToolTip="Insert a heading, text or a tip here" Click="Insert_Click"/>
                                 <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;" AutomationProperties.Name="Delete" ToolTip="Delete" Click="Delete_Click"/>
                             </StackPanel>
 
-                            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="7,10,0,0">
+                            <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="7,10,0,0">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>

@@ -15,7 +15,7 @@ namespace GuideMaker;
 /// <summary>
 /// How to use Guide Maker. The text is in Help/Help.md, in a small subset of Markdown:
 /// "## Title {#id}" starts a part (listed in the contents), "### " a subheading, "- " and "1. " lists,
-/// "> " a tip, "| a | b |" a two-column table, and **bold**, *italic*, `key` and [link](https://...) inside text.
+/// "> " a tip, "| a | b |" a two-column table, and **bold**, *italic*, `key` and [link](https://...) or [link](#id) inside text.
 /// </summary>
 public partial class HelpWindow : Window
 {
@@ -286,7 +286,7 @@ public partial class HelpWindow : Window
     // ---------------- Text with **bold**, *italic*, `keys` and [links](...) ----------------
 
     private static readonly Regex Inline = new(
-        @"\*\*(?<b>.+?)\*\*|\*(?<i>[^*\s][^*]*?)\*|`(?<k>[^`]+)`|\[(?<lt>[^\]]+)\]\((?<lu>https?://[^)\s]+)\)");
+        @"\*\*(?<b>.+?)\*\*|\*(?<i>[^*\s][^*]*?)\*|`(?<k>[^`]+)`|\[(?<lt>[^\]]+)\]\((?<lu>https?://[^)\s]+|#[\w-]+)\)");
 
     private TextBlock Text(string text)
     {
@@ -313,10 +313,17 @@ public partial class HelpWindow : Window
     }, "Surface", "BorderStrong"))
     { BaselineAlignment = BaselineAlignment.Center };
 
+    /// <summary>A link to a web page, or with "#id" to another part of Help.</summary>
     private Hyperlink Link(string text, string url)
     {
-        var link = new Hyperlink(new Run(text)) { NavigateUri = new Uri(url) };
+        var link = new Hyperlink(new Run(text));
         link.SetResourceReference(TextElement.ForegroundProperty, "AccentText");
+        if (url.StartsWith('#'))
+        {
+            link.Click += (_, _) => GoTo(url[1..]);
+            return link;
+        }
+        link.NavigateUri = new Uri(url);
         link.RequestNavigate += (_, e) => OpenUrl(e.Uri.AbsoluteUri);
         return link;
     }

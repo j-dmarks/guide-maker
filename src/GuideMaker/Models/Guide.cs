@@ -46,6 +46,9 @@ public sealed class Step : Observable
     private string? _originalImagePath;
     private PixelRect? _cropRect;
     private StepKind _kind;
+    private string? _richText;
+    private int _level = 1;
+    private bool _isTip;
 
     /// <summary>Step number within its section; 0 for headings and notes.</summary>
     public int Number { get => _number; set => Set(ref _number, value); }
@@ -53,14 +56,47 @@ public sealed class Step : Observable
     public StepKind Kind
     {
         get => _kind;
-        set { if (Set(ref _kind, value)) { OnPropertyChanged(nameof(IsStep)); OnPropertyChanged(nameof(IsHeading)); OnPropertyChanged(nameof(IsNote)); } }
+        set
+        {
+            if (!Set(ref _kind, value)) return;
+            OnPropertyChanged(nameof(IsStep)); OnPropertyChanged(nameof(IsHeading)); OnPropertyChanged(nameof(IsNote));
+            OnPropertyChanged(nameof(IsSubsection)); OnPropertyChanged(nameof(IsTipNote));
+        }
     }
 
     public bool IsStep => _kind == StepKind.Step;
     public bool IsHeading => _kind == StepKind.Heading;
     public bool IsNote => _kind == StepKind.Note;
 
+    /// <summary>The text as plain text. For formatted text this is what <see cref="Models.RichText.Plain"/> gives.</summary>
     public string Description { get => _description; set => Set(ref _description, value); }
+
+    /// <summary>
+    /// The text with its formatting (see <see cref="Models.RichText"/>), or null when it has none. It only counts
+    /// while it still says the same as <see cref="Description"/>.
+    /// </summary>
+    public string? RichText { get => _richText; set => Set(ref _richText, value); }
+
+    /// <summary>For headings: 1 for a section, 2 for a sub-section (smaller, and indented in a PDF's contents).</summary>
+    public int Level
+    {
+        get => _level;
+        set { if (Set(ref _level, Math.Clamp(value, 1, 2))) OnPropertyChanged(nameof(IsSubsection)); }
+    }
+
+    public bool IsSubsection => _kind == StepKind.Heading && _level == 2;
+
+    /// <summary>For text: shown as a tip, in a shaded box with a lightbulb.</summary>
+    public bool IsTip
+    {
+        get => _isTip;
+        set { if (Set(ref _isTip, value)) OnPropertyChanged(nameof(IsTipNote)); }
+    }
+
+    public bool IsTipNote => _kind == StepKind.Note && _isTip;
+
+    /// <summary>The formatted text to show and export.</summary>
+    public List<Block> Blocks() => Models.RichText.Of(_description, _richText);
 
     /// <summary>Annotated screenshot (PNG) on disk. Null for text-only steps.</summary>
     public string? ImagePath

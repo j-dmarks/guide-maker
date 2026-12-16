@@ -285,7 +285,8 @@ public partial class MainWindow : Window
 
     private void Step_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Step.Description) && sender is Step { IsPending: false }) _guide.IsDirty = true;
+        if (e.PropertyName is nameof(Step.Description) or nameof(Step.RichText) or nameof(Step.Level) or nameof(Step.IsTip)
+            && sender is Step { IsPending: false }) _guide.IsDirty = true;
     }
 
     private void UpdateEmptyState()
@@ -383,18 +384,22 @@ public partial class MainWindow : Window
     {
         if (sender is not Button button || StepOf(sender) is not { } s) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-        void Add(string header, string glyph, StepKind kind, bool below)
+        void Add(string header, string glyph, StepKind kind, bool below, int level = 1, bool tip = false)
         {
             var item = new MenuItem { Header = header, Icon = new TextBlock { Text = glyph } };
-            item.Click += (_, _) => InsertItem(kind, _guide.Steps.IndexOf(s) + (below ? 1 : 0));
+            item.Click += (_, _) => InsertItem(kind, _guide.Steps.IndexOf(s) + (below ? 1 : 0), level, tip);
             menu.Items.Add(item);
         }
         Add("Section heading below", "\uE8D2", StepKind.Heading, below: true);
+        Add("Sub-section heading below", "\uE290", StepKind.Heading, below: true, level: 2);
         Add("Text below", "\uE70B", StepKind.Note, below: true);
+        Add("Tip below", "\uE82F", StepKind.Note, below: true, tip: true);
         Add("Numbered step without a screenshot below", "\uE9D5", StepKind.Step, below: true);
         menu.Items.Add(new Separator());
         Add("Section heading above", "\uE8D2", StepKind.Heading, below: false);
+        Add("Sub-section heading above", "\uE290", StepKind.Heading, below: false, level: 2);
         Add("Text above", "\uE70B", StepKind.Note, below: false);
+        Add("Tip above", "\uE82F", StepKind.Note, below: false, tip: true);
         menu.IsOpen = true;
     }
 
@@ -409,18 +414,34 @@ public partial class MainWindow : Window
 
     private void AddHeading_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Heading, _guide.Steps.Count);
 
+    private void AddSubsection_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Heading, _guide.Steps.Count, level: 2);
+
     private void AddNote_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Note, _guide.Steps.Count);
 
-    /// <summary>Inserts a heading, text or text-only step and puts the cursor in it, ready to type.</summary>
-    private void InsertItem(StepKind kind, int index)
+    private void AddTip_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Note, _guide.Steps.Count, tip: true);
+
+    private void ToggleSubsection_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is { Kind: StepKind.Heading } s) s.Level = s.Level == 2 ? 1 : 2;
+    }
+
+    private void ToggleTip_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is { Kind: StepKind.Note } s) s.IsTip = !s.IsTip;
+    }
+
+    /// <summary>Inserts a heading, text, a tip or a text-only step and puts the cursor in it, ready to type.</summary>
+    private void InsertItem(StepKind kind, int index, int level = 1, bool tip = false)
     {
         var item = new Step
         {
             Kind = kind,
+            Level = level,
+            IsTip = tip,
             Description = kind switch
             {
-                StepKind.Heading => "New section",
-                StepKind.Note => "Type your instructions here.",
+                StepKind.Heading => level == 2 ? "New sub-section" : "New section",
+                StepKind.Note => tip ? "Type your tip here." : "Type your instructions here.",
                 _ => "Describe this step."
             }
         };
@@ -436,11 +457,16 @@ public partial class MainWindow : Window
         StepsList.ScrollIntoView(item);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (StepsList.ItemContainerGenerator.ContainerFromItem(item) is ListBoxItem container &&
-                FindChild<TextBox>(container) is { } box)
+            if (StepsList.ItemContainerGenerator.ContainerFromItem(item) is not ListBoxItem container) return;
+            if (item.IsHeading && FindChild<TextBox>(container) is { } heading)
             {
-                box.Focus();
-                box.SelectAll();
+                heading.Focus();
+                heading.SelectAll();
+            }
+            else if (!item.IsHeading && FindChild<RichEdit>(container) is { } text)
+            {
+                text.Focus();
+                text.SelectAllText();
             }
         });
     }
@@ -534,7 +560,7 @@ public partial class MainWindow : Window
 
     private void StepsList_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.OriginalSource is TextBox) return;
+        if (e.OriginalSource is TextBoxBase) return; // Delete in a text box deletes text, not the step
         if (e.Key == Key.Delete && StepsList.SelectedItem is Step s)
         {
             _guide.Steps.Remove(s);
@@ -548,7 +574,7 @@ public partial class MainWindow : Window
         // Ctrl+Shift+C anywhere, or Ctrl+C / Ctrl+A when not editing text: copy the whole guide.
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        bool inText = Keyboard.FocusedElement is TextBox;
+        bool inText = Keyboard.FocusedElement is TextBoxBase;
         if (ctrl && e.Key == Key.C && (shift || !inText))
         {
             Copy_Click(this, new RoutedEventArgs());
@@ -695,6 +721,16 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) != true) return;
         var options = new PdfOptions(_settings.PdfA4, _settings.PdfFooter);
         await RunExport((g, path) => PdfExporter.Save(g, path, options), dlg.FileName, "PDF");
+    }
+
+    private async void ExportHandbook_Click(object sender, RoutedEventArgs e)
+    {
+        if (!EnsureSteps()) return;
+        var dlg = new SaveFileDialog { Filter = "PDF document (*.pdf)|*.pdf", FileName = SafeFileName(_guide.Title) + ".pdf" };
+        if (ExportFolder() is { } folder) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) != true) return;
+        var options = new HandbookOptions(_settings.PdfA4, _settings.PdfFooter, _settings.HandbookColor, _settings.UsableLogo());
+        await RunExport((g, path) => HandbookExporter.Save(g, path, options), dlg.FileName, "PDF handbook");
     }
 
     private async void ExportHtml_Click(object sender, RoutedEventArgs e)

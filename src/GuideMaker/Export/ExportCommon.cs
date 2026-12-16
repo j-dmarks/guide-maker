@@ -6,12 +6,28 @@ namespace GuideMaker.Export;
 /// <summary>A run of description text; quoted names ("Save") are shown in bold in every export.</summary>
 public readonly record struct TextRun(string Text, bool Bold);
 
-/// <summary>Plain data snapshot of a guide so exports can run off the UI thread.</summary>
-public sealed record ExportStep(int Number, string Description, string? ImagePath, StepKind Kind = StepKind.Step);
+/// <summary>
+/// Plain data snapshot of a step so exports can run off the UI thread. <see cref="Blocks"/> is the formatted text
+/// (the plain description as paragraphs when there's no formatting); <see cref="Level"/> is 2 for a sub-section
+/// heading; <see cref="IsTip"/> marks text shown as a tip.
+/// </summary>
+public sealed record ExportStep(int Number, string Description, string? ImagePath, StepKind Kind = StepKind.Step,
+    IReadOnlyList<Block>? Blocks = null, int Level = 1, bool IsTip = false)
+{
+    public IReadOnlyList<Block> Text => Blocks ?? RichText.FromPlain(Description);
+    public bool IsSubsection => Kind == StepKind.Heading && Level == 2;
+}
+
+public abstract record TextNode;
+public sealed record ParagraphNode(Block Block) : TextNode;
+public sealed record ListNode(BlockKind Kind, List<ListItemNode> Items) : TextNode;
+public sealed record ListItemNode(Block Block, List<ListNode> Lists);
+
 public sealed record ExportGuide(string Title, IReadOnlyList<ExportStep> Steps)
 {
     public static ExportGuide From(Guide g) =>
-        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.ImagePath, s.Kind)).ToList());
+        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.ImagePath, s.Kind,
+            s.Kind == StepKind.Heading ? null : s.Blocks(), s.Kind == StepKind.Heading ? s.Level : 1, s.IsTipNote)).ToList());
 
     public int StepCount => Steps.Count(s => s.Kind == StepKind.Step);
     public int SectionCount => Steps.Count(s => s.Kind == StepKind.Heading);
@@ -21,6 +37,51 @@ public static class ExportCommon
 {
     /// <summary>Widest an image is shown in email/HTML, in CSS pixels.</summary>
     public const int MaxImageWidth = 640;
+
+    /// <summary>
+    /// A block's text ready to export: quoted names in plain text ("Save") become bold, as they always have.
+    /// With <paramref name="dropQuotes"/> the quote marks go (the handbook style shows the name in bold instead).
+    /// </summary>
+    public static List<Span> Emphasize(Block block, bool dropQuotes = false)
+    {
+        var result = new List<Span>();
+        foreach (var span in block.Spans)
+        {
+            if (span.Bold) { result.Add(span); continue; }
+            foreach (var run in Runs(span.Text))
+            {
+                string text = run.Bold && dropQuotes && run.Text.Length >= 2 ? run.Text[1..^1] : run.Text;
+                result.Add(span with { Text = text, Bold = run.Bold });
+            }
+        }
+        return RichText.Merge(result);
+    }
+
+    /// <summary>
+    /// Formatted text as paragraphs and (nested) lists, for formats with real lists such as HTML: an item's
+    /// indented items become a list inside it.
+    /// </summary>
+    public static List<TextNode> Tree(IEnumerable<Block> blocks)
+    {
+        var result = new List<TextNode>();
+        var open = new List<ListNode>(); // the list open at each level
+        foreach (var b in blocks)
+        {
+            if (!b.IsListItem) { open.Clear(); result.Add(new ParagraphNode(b)); continue; }
+            int level = Math.Min(b.Level, open.Count);
+            while (open.Count > level + 1) open.RemoveAt(open.Count - 1);
+            if (open.Count == level + 1 && open[level].Kind != b.Kind) open.RemoveAt(level);
+            if (open.Count == level)
+            {
+                var list = new ListNode(b.Kind, new());
+                if (level == 0) result.Add(list);
+                else open[level - 1].Items[^1].Lists.Add(list);
+                open.Add(list);
+            }
+            open[level].Items.Add(new ListItemNode(b, new()));
+        }
+        return result;
+    }
 
     public static IEnumerable<TextRun> Runs(string text)
     {

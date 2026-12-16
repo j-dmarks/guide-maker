@@ -17,6 +17,10 @@
     <SolidColorBrush x:Key="NoteBorder" Color="#363D48"/>
     <SolidColorBrush x:Key="NoteIconBg" Color="#38404C"/>
     <SolidColorBrush x:Key="NoteIconText" Color="#C3CCD8"/>
+    <SolidColorBrush x:Key="TipBg" Color="#2E2918"/>
+    <SolidColorBrush x:Key="TipBorder" Color="#4F4423"/>
+    <SolidColorBrush x:Key="TipIconBg" Color="#4A3F1C"/>
+    <SolidColorBrush x:Key="TipIconText" Color="#F0CD6A"/>
     <SolidColorBrush x:Key="Border" Color="#36393F"/>
     <SolidColorBrush x:Key="BorderStrong" Color="#4C5058"/>
     <SolidColorBrush x:Key="TextPrimary" Color="#E8EAED"/>

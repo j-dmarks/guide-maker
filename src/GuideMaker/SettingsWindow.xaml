@@ -241,6 +241,65 @@
                                      Tag="For example: your company name and support phone number" AutomationProperties.Name="PDF footer"/>
                         </StackPanel>
                         <Border Style="{StaticResource Divider}"/>
+                        <StackPanel Margin="16,13">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingTitle}" Text="Handbook colour"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="The band across the top of each page of a PDF handbook, and its tip boxes."/>
+                                </StackPanel>
+                                <ComboBox x:Name="HandbookColorBox" Grid.Column="1" Style="{StaticResource Choice}" AutomationProperties.Name="Handbook colour"
+                                          SelectionChanged="HandbookColor_Changed">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="12" Height="12" Fill="{Binding Swatch}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid x:Name="CustomColorPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="CustomColorSwatch" Width="32" Height="32" CornerRadius="6" Margin="0,0,10,0"
+                                        BorderBrush="{DynamicResource Border}" BorderThickness="1"/>
+                                <TextBox x:Name="CustomColorBox" Grid.Column="1" Style="{StaticResource Field}" MaxLength="9"
+                                         Tag="Your colour as a hex code, for example #1F5FA8" AutomationProperties.Name="Your own handbook colour"
+                                         TextChanged="CustomColor_Changed"/>
+                            </Grid>
+                        </StackPanel>
+                        <Border Style="{StaticResource Divider}"/>
+                        <StackPanel Margin="16,13">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Handbook logo"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Shown on a PDF handbook's contents page. A PNG or JPG; a wide logo on a white or clear background looks best."/>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- Always white, like the PDF page the logo goes on, so a dark logo still shows in dark mode. -->
+                                <Border x:Name="LogoBackdrop" Background="White" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6" Height="56" Padding="8,6">
+                                    <Grid>
+                                        <Image x:Name="LogoPreview" HorizontalAlignment="Left" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                               AutomationProperties.Name="Logo"/>
+                                        <TextBlock x:Name="NoLogoText" Text="No logo" Foreground="#6B7280" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                                <Button Grid.Column="1" Style="{StaticResource ToolButton}" Content="Choose..." Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Click="ChooseLogo_Click" AutomationProperties.Name="Choose a logo"/>
+                                <Button x:Name="RemoveLogoButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE711;" Width="32" Height="32" Margin="2,0,0,0"
+                                        VerticalAlignment="Center" Click="RemoveLogo_Click" ToolTip="Remove the logo" AutomationProperties.Name="Remove the logo"/>
+                            </Grid>
+                        </StackPanel>
+                        <Border Style="{StaticResource Divider}"/>
                         <Grid Style="{StaticResource Row}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

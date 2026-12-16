@@ -8,9 +8,11 @@ namespace GuideMaker.Models;
 /// <summary>Saves/opens guides as a .guide file (a zip containing guide.json and the screenshots).</summary>
 public static class GuideStore
 {
-    // Optional members were added in later versions; files without them still open.
+    // Optional members were added in later versions; files without them still open, and older versions ignore
+    // the ones they don't know (Rich is the formatted text; Description stays plain text for them).
     private sealed record StepDto(string Description, string? Image, string? AppName,
-        string? OriginalImage = null, PixelRect? Crop = null, PixelRect? Highlight = null, StepKind? Kind = null);
+        string? OriginalImage = null, PixelRect? Crop = null, PixelRect? Highlight = null, StepKind? Kind = null,
+        string? Rich = null, int? Level = null, bool? Tip = null);
     private sealed record GuideDto(int Version, string Title, List<StepDto> Steps);
 
     private static readonly JsonSerializerOptions Json = new()
@@ -42,8 +44,12 @@ public static class GuideStore
                     originalName = $"images/step-{i:D3}-original.png";
                     zip.CreateEntryFromFile(s.OriginalImagePath, originalName, CompressionLevel.NoCompression);
                 }
+                var blocks = s.Blocks();
                 steps.Add(new StepDto(s.Description, entryName, s.AppName, originalName,
-                    originalName is null ? null : s.CropRect, s.HighlightRect, s.Kind == StepKind.Step ? null : s.Kind));
+                    originalName is null ? null : s.CropRect, s.HighlightRect, s.Kind == StepKind.Step ? null : s.Kind,
+                    Rich: s.Kind != StepKind.Heading && RichText.HasFormatting(blocks) ? RichText.Serialize(blocks) : null,
+                    Level: s.IsSubsection ? 2 : null,
+                    Tip: s.IsTipNote ? true : null));
             }
             var dto = new GuideDto(1, guide.Title, steps);
             var entry = zip.CreateEntry("guide.json");
@@ -82,7 +88,11 @@ public static class GuideStore
         var steps = new List<Step>();
         foreach (var sd in dto.Steps)
         {
-            var step = new Step { Description = sd.Description, AppName = sd.AppName, HighlightRect = sd.Highlight, Kind = sd.Kind ?? StepKind.Step };
+            var step = new Step
+            {
+                Description = sd.Description, RichText = sd.Rich, AppName = sd.AppName, HighlightRect = sd.Highlight,
+                Kind = sd.Kind ?? StepKind.Step, Level = sd.Level ?? 1, IsTip = sd.Tip == true
+            };
             if (sd.Image is not null && zip.GetEntry(sd.Image) is { } img)
             {
                 string file = target.NewImagePath();

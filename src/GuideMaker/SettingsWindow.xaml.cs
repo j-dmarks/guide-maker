@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using GuideMaker.Settings;
 using GuideMaker.Ui;
 using GuideMaker.Updates;
@@ -31,7 +32,33 @@ public partial class SettingsWindow : Window
         new("No highlight", AppSettings.NoHighlight),
     };
 
+    /// <summary>An entry in the handbook colour list. A null value is "Your own colour".</summary>
+    public sealed record ColorChoice(string Name, string? Value)
+    {
+        public Brush Swatch => Value is null
+            ? new LinearGradientBrush(new GradientStopCollection
+              {
+                  new(Color.FromRgb(0xE5, 0x39, 0x35), 0), new(Color.FromRgb(0xFB, 0xC0, 0x2D), 0.35),
+                  new(Color.FromRgb(0x2E, 0x9E, 0x44), 0.65), new(Color.FromRgb(0x1E, 0x88, 0xE5), 1)
+              }, 45)
+            : new SolidColorBrush((Color)ColorConverter.ConvertFromString(Value));
+    }
+
+    public static readonly ColorChoice[] HandbookColors =
+    {
+        new("Orange", AppSettings.DefaultHandbookColor),
+        new("Blue", "#1F5FA8"),
+        new("Teal", "#00796B"),
+        new("Green", "#2E7D32"),
+        new("Purple", "#6A3D9A"),
+        new("Red", "#B3261E"),
+        new("Charcoal", "#3C4650"),
+        new("Your own colour", null),
+    };
+
     private readonly AppSettings _settings;
+    private string? _logoFile;     // the logo shown: the saved copy, or a picture just chosen
+    private bool _logoChanged;
     private readonly string? _exePath;
     private readonly Appearance _appearanceBefore;
 
@@ -50,6 +77,7 @@ public partial class SettingsWindow : Window
                               (Theme.WindowsUsesDarkMode() ? "dark" : "light") +
                               " right now. Guides you copy or export always have a white background.";
         HighlightBox.ItemsSource = Highlights;
+        HandbookColorBox.ItemsSource = HandbookColors;
         ShowValues(_settings);
         UpdateAssociation();
         SettingsFileText.Text = $"Settings are saved for your Windows account in {AppSettings.FilePath}";
@@ -79,6 +107,11 @@ public partial class SettingsWindow : Window
                                     ?? Highlights[0];
         PageSizeBox.SelectedIndex = s.PdfA4 ? 1 : 0;
         FooterBox.Text = s.PdfFooter ?? "";
+        string color = AppSettings.NormalizeColor(s.HandbookColor) ?? AppSettings.DefaultHandbookColor;
+        var preset = HandbookColors.FirstOrDefault(c => string.Equals(c.Value, color, StringComparison.OrdinalIgnoreCase));
+        CustomColorBox.Text = color;
+        HandbookColorBox.SelectedItem = preset ?? HandbookColors[^1];
+        ShowLogo(s.UsableLogo());
         AfterExportBox.SelectedIndex = (int)s.AfterExport;
         UpdatesBox.IsChecked = s.CheckForUpdates;
     }
@@ -95,6 +128,7 @@ public partial class SettingsWindow : Window
         s.HighlightColor = (HighlightBox.SelectedItem as HighlightChoice)?.Value ?? AppSettings.DefaultHighlight;
         s.PdfA4 = PageSizeBox.SelectedIndex == 1;
         s.PdfFooter = string.IsNullOrWhiteSpace(FooterBox.Text) ? null : FooterBox.Text.Trim();
+        s.HandbookColor = SelectedHandbookColor() ?? AppSettings.DefaultHandbookColor;
         s.AfterExport = (AfterExport)Math.Max(0, AfterExportBox.SelectedIndex);
         s.CheckForUpdates = UpdatesBox.IsChecked == true;
     }
@@ -125,6 +159,95 @@ public partial class SettingsWindow : Window
         if (AppSettings.Usable(Clean(box.Text)) is { } current) dlg.InitialDirectory = current;
         else if (AppSettings.Usable(Clean(GuideFolderBox.Text)) is { } guides) dlg.InitialDirectory = guides;
         if (dlg.ShowDialog(this) == true) box.Text = dlg.FolderName;
+    }
+
+    // ---------------- Handbook colour and logo ----------------
+
+    private string? SelectedHandbookColor() =>
+        HandbookColorBox.SelectedItem is ColorChoice { Value: { } preset } ? preset : AppSettings.NormalizeColor(CustomColorBox.Text);
+
+    private void HandbookColor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        bool custom = HandbookColorBox.SelectedItem is ColorChoice { Value: null };
+        CustomColorPanel.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        // Start "your own colour" from the colour that was picked, so it's easy to adjust.
+        if (!custom && HandbookColorBox.SelectedItem is ColorChoice { Value: { } v }) CustomColorBox.Text = v;
+    }
+
+    private void CustomColor_Changed(object sender, TextChangedEventArgs e)
+    {
+        CustomColorSwatch.Background = AppSettings.NormalizeColor(CustomColorBox.Text) is { } c
+            ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(c))
+            : Brushes.Transparent;
+    }
+
+    private void ShowLogo(string? file)
+    {
+        _logoFile = file;
+        LogoPreview.Source = null;
+        if (file is not null)
+        {
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;              // don't keep the file open
+                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache; // show a new logo saved under the same name
+                image.UriSource = new Uri(file);
+                image.EndInit();
+                LogoPreview.Source = image;
+            }
+            catch
+            {
+                _logoFile = null;
+            }
+        }
+        NoLogoText.Visibility = _logoFile is null ? Visibility.Visible : Visibility.Collapsed;
+        RemoveLogoButton.IsEnabled = _logoFile is not null;
+    }
+
+    private void ChooseLogo_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Choose a logo for PDF handbooks",
+            Filter = "Pictures (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        ShowLogo(dlg.FileName);
+        if (_logoFile is null)
+        {
+            MessageBox.Show(this, "That picture couldn't be opened. Try a PNG or JPG file.", "Handbook logo",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _logoChanged = true;
+    }
+
+    private void RemoveLogo_Click(object sender, RoutedEventArgs e)
+    {
+        ShowLogo(null);
+        _logoChanged = true;
+    }
+
+    /// <summary>Keeps a copy of the chosen logo as a PNG next to the settings, no wider than needed for a PDF.</summary>
+    private static void SaveLogo(string source)
+    {
+        BitmapSource image;
+        using (var stream = File.OpenRead(source))
+            image = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        const int maxWidth = 1200;
+        if (image.PixelWidth > maxWidth)
+        {
+            double scale = (double)maxWidth / image.PixelWidth;
+            image = new TransformedBitmap(image, new ScaleTransform(scale, scale));
+        }
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        Directory.CreateDirectory(Path.GetDirectoryName(AppSettings.LogoPath)!);
+        string tmp = AppSettings.LogoPath + ".tmp";
+        using (var file = File.Create(tmp)) encoder.Save(file);
+        File.Move(tmp, AppSettings.LogoPath, overwrite: true);
     }
 
     // ---------------- .guide files ----------------
@@ -170,7 +293,11 @@ public partial class SettingsWindow : Window
 
     // ---------------- Save / reset ----------------
 
-    private void Reset_Click(object sender, RoutedEventArgs e) => ShowValues(new AppSettings());
+    private void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        ShowValues(new AppSettings());
+        _logoChanged = true; // the defaults have no logo
+    }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
@@ -199,6 +326,34 @@ public partial class SettingsWindow : Window
                     box.Focus();
                     return;
                 }
+            }
+        }
+        if (HandbookColorBox.SelectedItem is ColorChoice { Value: null } && AppSettings.NormalizeColor(CustomColorBox.Text) is null)
+        {
+            MessageBox.Show(this, "Type your handbook colour as a hex code: # and six letters or numbers, such as #1F5FA8.",
+                "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            CustomColorBox.Focus();
+            return;
+        }
+        if (_logoChanged)
+        {
+            try
+            {
+                if (_logoFile is null)
+                {
+                    _settings.HandbookLogo = false;
+                    if (File.Exists(AppSettings.LogoPath)) File.Delete(AppSettings.LogoPath);
+                }
+                else if (!string.Equals(Path.GetFullPath(_logoFile), Path.GetFullPath(AppSettings.LogoPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    SaveLogo(_logoFile);
+                    _settings.HandbookLogo = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not save the logo", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
             }
         }
         ReadValues(_settings);

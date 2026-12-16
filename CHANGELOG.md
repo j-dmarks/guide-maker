@@ -3,6 +3,14 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
+## Unreleased
+
+- PDF handbooks: **Export > PDF handbook** makes a PDF like a printed handbook, with a coloured band and the guide's title across the top of each page, a contents page with page numbers (click an entry to go there), numbered steps with small screenshots beside them, and tips in shaded boxes. Choose the colour, and add your logo to the contents page, in Settings under **PDF and export**. The original layout is still there as **Export > PDF step by step**.
+- Format text: make words **bold**, *italic* or underlined, and add bulleted or numbered lists, in steps, text and tips. Use the buttons that appear under the text, or `Ctrl+B`, `Ctrl+I` and `Ctrl+U`. The formatting shows in emails, web pages and PDFs.
+- Sub-sections: smaller headings inside a section, indented under it in a handbook's contents. Add one from the **Add** bar or the **+** button on a step.
+- Tips: text in a shaded box with a lightbulb. Add one from the **Add** bar or the **+** button, or click the lightbulb on any text.
+- Guides with formatting still open in older versions of Guide Maker, without the formatting.
+
 ## 1.1.2
 
 - Fixed: Guide Maker closed unexpectedly when you added a saved guide as a section to a guide that already had something in it, such as a section heading.

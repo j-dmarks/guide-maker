@@ -28,19 +28,24 @@ public static class ClipboardExporter
         {
             switch (s.Kind)
             {
+                case StepKind.Heading when s.IsSubsection:
+                    sb.AppendLine().AppendLine(s.Description);
+                    break;
                 case StepKind.Heading:
                     sb.AppendLine().AppendLine(s.Description).AppendLine(new string('-', Math.Min(60, Math.Max(3, s.Description.Length))));
                     break;
                 case StepKind.Note:
-                    sb.AppendLine(s.Description.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
+                    sb.AppendLine(Lines((s.IsTip ? "Tip: " : "") + RichText.Plain(s.Text)));
                     break;
                 default:
-                    sb.AppendLine($"Step {s.Number}. {s.Description}");
+                    sb.AppendLine(Lines($"Step {s.Number}. {RichText.Plain(s.Text)}"));
                     break;
             }
         }
         return sb.ToString();
     }
+
+    private static string Lines(string text) => text.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
 
     /// <summary>Wraps an (ASCII-only) HTML fragment in the CF_HTML clipboard header.</summary>
     private static string ToCfHtml(string fragment)
@@ -60,22 +65,25 @@ public static class ClipboardExporter
     public static string BuildRtf(ExportGuide guide)
     {
         var sb = new StringBuilder();
-        sb.Append(@"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss Segoe UI;}}\f0\fs22 ");
+        sb.Append(@"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss Segoe UI;}}");
+        sb.Append(@"{\colortbl;\red255\green246\blue219;\red242\green183\blue5;}\f0\fs22 "); // 1: tip shading, 2: tip border
         sb.Append(@"{\pard\sa200\b\fs36 ").Append(Esc(guide.Title)).Append(@"\par}");
 
         foreach (var step in guide.Steps)
         {
             if (step.Kind == StepKind.Heading)
             {
-                sb.Append(@"{\pard\sb400\sa120\keepn\b\fs28 ").Append(Esc(step.Description)).Append(@"\par}");
+                sb.Append(step.IsSubsection ? @"{\pard\sb300\sa80\keepn\b\fs24 " : @"{\pard\sb400\sa120\keepn\b\fs28 ")
+                  .Append(Esc(step.Description)).Append(@"\par}");
                 continue;
             }
-            sb.Append(step.Kind == StepKind.Note
-                ? @"{\pard\sb200\sa120 "
-                : @"{\pard\sb240\sa120\keepn\b Step " + step.Number + @".\b0  ");
-            foreach (var run in ExportCommon.Runs(step.Description))
-                sb.Append(run.Bold ? @"\b " + Esc(run.Text) + @"\b0 " : Esc(run.Text));
-            sb.Append(@"\par}");
+            if (step.Kind == StepKind.Note && step.IsTip)
+                AppendRtfText(sb, step.Text, @"\b " + Esc("\U0001F4A1") + @" Tip:\b0  ", 200,
+                    @"\cfpat1\cbpat1\shading10000\brdrl\brdrs\brdrw40\brdrcf2\brsp120 ", keepWithImage: false);
+            else if (step.Kind == StepKind.Note)
+                AppendRtfText(sb, step.Text, null, 200, "", keepWithImage: false);
+            else
+                AppendRtfText(sb, step.Text, @"\b Step " + step.Number + @".\b0  ", 240, "", keepWithImage: true);
 
             if (ExportCommon.HasImage(step))
             {
@@ -90,6 +98,45 @@ public static class ClipboardExporter
         }
         sb.Append('}');
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Formatted text as RTF paragraphs; list items are indented with a bullet or number in front.
+    /// <paramref name="lead"/> starts the first paragraph; <paramref name="style"/> goes on every paragraph (tip shading).
+    /// </summary>
+    private static void AppendRtfText(StringBuilder sb, IReadOnlyList<Block> blocks, string? lead, int spaceBefore, string style, bool keepWithImage)
+    {
+        var list = RichText.Renumber(blocks);
+        if (lead is not null && list is [{ IsListItem: true }, ..])
+        {
+            sb.Append(@"{\pard\sb").Append(spaceBefore).Append(@"\sa40").Append(keepWithImage ? @"\keepn " : " ").Append(style)
+              .Append(lead).Append(@"\par}");
+            lead = null;
+            spaceBefore = 0;
+        }
+        for (int i = 0; i < list.Count; i++)
+        {
+            var b = list[i];
+            bool first = i == 0, last = i == list.Count - 1;
+            sb.Append(@"{\pard\sb").Append(first ? spaceBefore : 0).Append(@"\sa").Append(last ? 120 : 40);
+            if (keepWithImage || !last) sb.Append(@"\keepn");
+            if (b.IsListItem)
+            {
+                int indent = 360 * (b.Level + 1);
+                sb.Append(@"\li").Append(indent).Append(@"\fi-360\tx").Append(indent);
+            }
+            sb.Append(' ').Append(style);
+            if (first && lead is not null) sb.Append(lead);
+            if (b.Kind == BlockKind.Bullet) sb.Append(b.Level == 0 ? @"\u8226?" : @"\u9702?").Append(@"\tab ");
+            else if (b.Kind == BlockKind.Number) sb.Append(b.Number).Append(@".\tab ");
+            foreach (var span in ExportCommon.Emphasize(b))
+            {
+                string on = (span.Bold ? @"\b" : "") + (span.Italic ? @"\i" : "") + (span.Underline ? @"\ul" : "");
+                string off = (span.Bold ? @"\b0" : "") + (span.Italic ? @"\i0" : "") + (span.Underline ? @"\ulnone" : "");
+                sb.Append(on.Length > 0 ? "{" + on + " " + Esc(span.Text) + off + "}" : Esc(span.Text));
+            }
+            sb.Append(@"\par}");
+        }
     }
 
     private static void AppendHex(StringBuilder sb, byte[] bytes)

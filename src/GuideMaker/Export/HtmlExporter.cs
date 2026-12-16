@@ -28,19 +28,30 @@ public static class HtmlExporter
         {
             switch (step.Kind)
             {
+                case StepKind.Heading when step.IsSubsection:
+                    sb.Append($"<h4 style=\"{Font}font-size:12pt;color:#222;margin:20px 0 2px 0;\">{Text(step.Description)}</h4>");
+                    break;
                 case StepKind.Heading:
                     sb.Append($"<h3 style=\"{Font}font-size:14pt;color:#222;margin:28px 0 4px 0;padding-bottom:4px;" +
                               $"border-bottom:2px solid #FF7A00;\">{Text(step.Description)}</h3>");
                     break;
+                case StepKind.Note when step.IsTip:
+                    // A table, because email programs ignore a styled div's background more often than a cell's.
+                    sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" " +
+                              $"style=\"border-collapse:collapse;margin:14px 0 6px 0;width:100%;max-width:{ExportCommon.MaxImageWidth}px;\"><tr>" +
+                              $"<td style=\"{Font}font-size:11pt;background:{TipBg};border-left:4px solid {TipBorder};padding:10px 14px;\">");
+                    AppendText(sb, step.Text, "&#x1F4A1; <b>Tip:</b> ");
+                    sb.Append("</td></tr></table>");
+                    break;
                 case StepKind.Note:
-                    sb.Append($"<p style=\"{Font}font-size:11pt;margin:14px 0 6px 0;\">");
-                    AppendRuns(sb, step.Description);
-                    sb.Append("</p>");
+                    sb.Append("<div style=\"margin:14px 0 6px 0;\">");
+                    AppendText(sb, step.Text, null);
+                    sb.Append("</div>");
                     break;
                 default:
-                    sb.Append($"<p style=\"{Font}font-size:11pt;margin:18px 0 6px 0;\"><b>Step {step.Number}.</b> ");
-                    AppendRuns(sb, step.Description);
-                    sb.Append("</p>");
+                    sb.Append("<div style=\"margin:18px 0 6px 0;\">");
+                    AppendText(sb, step.Text, $"<b>Step {step.Number}.</b> ");
+                    sb.Append("</div>");
                     break;
             }
 
@@ -58,10 +69,66 @@ public static class HtmlExporter
         return sb.ToString();
     }
 
-    private static void AppendRuns(StringBuilder sb, string description)
+    private const string TipBg = "#FFF6DB";
+    private const string TipBorder = "#F2B705";
+    private const string Para = "font-size:11pt;margin:0;";
+
+    /// <summary>
+    /// Formatted text as paragraphs and lists. <paramref name="lead"/> (already HTML, such as "Step 3.") starts the
+    /// first paragraph, or has a line of its own when the text starts with a list.
+    /// </summary>
+    private static void AppendText(StringBuilder sb, IReadOnlyList<Block> blocks, string? lead)
     {
-        foreach (var run in ExportCommon.Runs(description))
-            sb.Append(run.Bold ? $"<b>{Text(run.Text)}</b>" : Text(run.Text));
+        var nodes = ExportCommon.Tree(blocks);
+        if (lead is not null && nodes is not [ParagraphNode, ..])
+        {
+            sb.Append($"<p style=\"{Font}{Para}\">{lead.TrimEnd()}</p>");
+            lead = null;
+        }
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case ParagraphNode p:
+                    sb.Append($"<p style=\"{Font}{Para}\">");
+                    if (lead is not null) { sb.Append(lead); lead = null; }
+                    // An empty paragraph is a blank line, as it is in the app.
+                    if (p.Block.Spans.Count == 0) sb.Append("&nbsp;");
+                    else AppendSpans(sb, p.Block);
+                    sb.Append("</p>");
+                    break;
+                case ListNode list:
+                    AppendList(sb, list, top: true);
+                    break;
+            }
+        }
+    }
+
+    private static void AppendList(StringBuilder sb, ListNode list, bool top)
+    {
+        string tag = list.Kind == BlockKind.Number ? "ol" : "ul";
+        string type = list.Kind == BlockKind.Number ? "" : top ? " type=\"disc\"" : " type=\"circle\"";
+        sb.Append($"<{tag}{type} style=\"{Font}font-size:11pt;margin:{(top ? "4px 0" : "2px 0")};padding-left:26px;\">");
+        foreach (var item in list.Items)
+        {
+            sb.Append("<li style=\"margin:2px 0;\">");
+            AppendSpans(sb, item.Block);
+            foreach (var child in item.Lists) AppendList(sb, child, top: false);
+            sb.Append("</li>");
+        }
+        sb.Append($"</{tag}>");
+    }
+
+    private static void AppendSpans(StringBuilder sb, Block block)
+    {
+        foreach (var span in ExportCommon.Emphasize(block))
+        {
+            string text = Text(span.Text);
+            if (span.Underline) text = $"<u>{text}</u>";
+            if (span.Italic) text = $"<i>{text}</i>";
+            if (span.Bold) text = $"<b>{text}</b>";
+            sb.Append(text);
+        }
     }
 
     /// <summary>Encoded text with line breaks kept (notes can have several lines).</summary>

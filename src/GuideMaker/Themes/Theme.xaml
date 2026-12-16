@@ -18,6 +18,10 @@
     <SolidColorBrush x:Key="NoteBorder" Color="#DCE3EC"/>
     <SolidColorBrush x:Key="NoteIconBg" Color="#E0E6EE"/>
     <SolidColorBrush x:Key="NoteIconText" Color="#4A586C"/>
+    <SolidColorBrush x:Key="TipBg" Color="#FFF8E3"/>
+    <SolidColorBrush x:Key="TipBorder" Color="#F1DFA6"/>
+    <SolidColorBrush x:Key="TipIconBg" Color="#FBE7AE"/>
+    <SolidColorBrush x:Key="TipIconText" Color="#7A5600"/>
     <SolidColorBrush x:Key="Border" Color="#E3E5E8"/>
     <SolidColorBrush x:Key="BorderStrong" Color="#CDD1D6"/>
     <SolidColorBrush x:Key="TextPrimary" Color="#1B1F24"/>
@@ -131,6 +135,21 @@
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
         <Setter Property="FontSize" Value="14"/>
+    </Style>
+
+    <!-- Formatting buttons under a step's text. Tag="True" shows the formatting is on where the cursor is. -->
+    <Style x:Key="FormatButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Margin" Value="0,0,2,0"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="DangerIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
@@ -307,6 +326,39 @@
     </Style>
 
     <!-- ============ Text box that looks like plain text until you point at it ============ -->
+    <!-- The formatted-text box in step and text cards: looks like InlineEdit. -->
+    <Style x:Key="InlineRichEdit" TargetType="RichTextBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="3,4"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="SelectionOpacity" Value="0.3"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RichTextBox">
+                    <Border x:Name="bd" CornerRadius="6" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource FieldHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource Surface}"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="InlineEdit" TargetType="TextBox">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>

@@ -69,28 +69,48 @@ public static class PdfExporter
         sub.Format.Font.Color = Colors.Gray;
         sub.Format.SpaceAfter = Unit.FromPoint(12);
 
+        var tip = new TipLook(new Color(0xFF, 0xF6, 0xDB), new Color(0xF2, 0xB7, 0x05), new Color(0x8A, 0x60, 0x00),
+            Unit.Zero, Unit.FromInch(contentWidthIn), DropQuotes: false);
+
         foreach (var step in guide.Steps)
         {
-            var p = section.AddParagraph();
             if (step.Kind == StepKind.Heading)
             {
-                p.Format.Font.Size = 15;
+                var p = section.AddParagraph();
                 p.Format.Font.Bold = true;
-                p.Format.SpaceBefore = Unit.FromPoint(24);
-                p.Format.SpaceAfter = Unit.FromPoint(4);
                 p.Format.KeepWithNext = true;
-                p.Format.Borders.Bottom.Color = new Color(0xFF, 0x7A, 0x00);
-                p.Format.Borders.Bottom.Width = Unit.FromPoint(1.5);
-                p.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+                if (step.IsSubsection)
+                {
+                    p.Format.Font.Size = 12.5;
+                    p.Format.SpaceBefore = Unit.FromPoint(18);
+                    p.Format.SpaceAfter = Unit.FromPoint(2);
+                }
+                else
+                {
+                    p.Format.Font.Size = 15;
+                    p.Format.SpaceBefore = Unit.FromPoint(24);
+                    p.Format.SpaceAfter = Unit.FromPoint(4);
+                    p.Format.Borders.Bottom.Color = new Color(0xFF, 0x7A, 0x00);
+                    p.Format.Borders.Bottom.Width = Unit.FromPoint(1.5);
+                    p.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+                }
                 AddText(p, step.Description, bold: false);
                 continue;
             }
-            p.Format.SpaceBefore = Unit.FromPoint(14);
-            p.Format.SpaceAfter = Unit.FromPoint(6);
-            p.Format.KeepWithNext = ExportCommon.HasImage(step);
-            if (step.Kind == StepKind.Step) p.AddFormattedText($"Step {step.Number}.  ", TextFormat.Bold);
-            foreach (var run in ExportCommon.Runs(step.Description))
-                AddText(p, run.Text, run.Bold);
+            if (step.IsTip)
+            {
+                PdfText.AddTip(section, step.Text, tip, spaceBefore: 10);
+                PdfText.Gap(section, 4);
+                continue;
+            }
+            int number = step.Number;
+            PdfText.Add(section.Elements, step.Text, new PdfTextStyle
+            {
+                SpaceBefore = 14,
+                SpaceAfter = 6,
+                KeepWithNext = ExportCommon.HasImage(step),
+                Lead = step.Kind == StepKind.Step ? p => p.AddFormattedText($"Step {number}.  ", TextFormat.Bold) : null
+            });
 
             if (ExportCommon.HasImage(step))
             {
