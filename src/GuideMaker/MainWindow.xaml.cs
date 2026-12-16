@@ -285,7 +285,7 @@ public partial class MainWindow : Window
 
     private void Step_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Step.Description) or nameof(Step.RichText) or nameof(Step.Level) or nameof(Step.IsTip)
+        if (e.PropertyName is nameof(Step.Description) or nameof(Step.RichText) or nameof(Step.Level) or nameof(Step.IsTip) or nameof(Step.Side)
             && sender is Step { IsPending: false }) _guide.IsDirty = true;
     }
 
@@ -446,8 +446,12 @@ public partial class MainWindow : Window
         }
         string pasteTip = "Copy a screenshot first: press Windows+Shift+S and drag across what you want, or press Print Screen. " +
                           "Picture files copied in File Explorer work too.";
-        if (s is { IsStep: true, ImagePath: null })
-            Action("Add the copied screenshot to this step", "\uE77F", () => PasteScreenshots(SafeClipboard(), s), canPaste, "Ctrl+V", canPaste ? null : pasteTip);
+        if (s is { IsHeading: false, ImagePath: null, IsPending: false })
+        {
+            string what = s.IsStep ? "step" : s.IsTipNote ? "tip" : "text";
+            Action($"Add the copied screenshot to this {what}", "\uE77F", () => PasteScreenshots(SafeClipboard(), s), canPaste, "Ctrl+V", canPaste ? null : pasteTip);
+            Action($"Add a picture file to this {what}...", "\uEB9F", () => ChoosePicture(s));
+        }
         else
             Action("Copied screenshot as a step below", "\uE77F", () => PasteScreenshots(SafeClipboard(), s, intoStep: false), canPaste, "Ctrl+V", canPaste ? null : pasteTip);
         Action("Picture files as steps below...", "\uEB9F", () => AddPictureFiles(_guide.Steps.IndexOf(s) + 1));
@@ -510,11 +514,12 @@ public partial class MainWindow : Window
         }
         if (paths.Count == 0) return true;
 
-        if (intoStep && target is { IsStep: true, ImagePath: null, IsPending: false } && _guide.Steps.Contains(target))
+        if (intoStep && target is { IsHeading: false, ImagePath: null, IsPending: false } && _guide.Steps.Contains(target))
         {
             SetScreenshot(target, paths[0]);
             paths.RemoveAt(0);
-            SetStatus($"Step {target.Number} now has the pasted screenshot.");
+            SetStatus($"{Capital(NameOf(target))} now has the pasted screenshot." +
+                      (target.IsStep ? "" : " To put the text beside it, click the picture position button."));
             if (paths.Count == 0) return true;
         }
         int index = target is not null && _guide.Steps.IndexOf(target) is >= 0 and var i ? i + 1 : _guide.Steps.Count;
@@ -601,12 +606,93 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    /// <summary>"step 3", "the tip" or "the text", for messages.</summary>
+    private static string NameOf(Step step) => step.Kind switch
+    {
+        StepKind.Step => $"step {step.Number}",
+        _ when step.IsTipNote => "the tip",
+        _ => "the text",
+    };
+
+    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0]) + text[1..];
+
+    /// <summary>Gives an item a picture file as its screenshot.</summary>
+    private void ChoosePicture(Step step)
+    {
+        var dlg = new OpenFileDialog { Title = $"Choose a picture for {NameOf(step)}", Filter = PastedScreenshots.FileFilter };
+        if (CurrentGuideFolder() is { } folder) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            SetScreenshot(step, PastedScreenshots.SaveFile(dlg.FileName, _guide));
+            SetStatus($"{Capital(NameOf(step))} now has the picture.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not open the picture", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    // Where the screenshot goes: under the text, or beside it.
+
+    private static readonly (ImageSide Side, string Header, string Glyph, bool Mirror)[] Sides =
+    [
+        (ImageSide.Below, "Picture below the text", "\uE745", false),
+        (ImageSide.Left, "Picture on the left, text beside it", "\uE746", false),
+        (ImageSide.Right, "Picture on the right, text beside it", "\uE746", true),
+    ];
+
+    /// <summary>Menu items for choosing where the screenshot goes, with the current choice ticked.</summary>
+    private IEnumerable<MenuItem> SideItems(Step step)
+    {
+        foreach (var (side, header, glyph, mirror) in Sides)
+        {
+            var icon = new TextBlock { Text = glyph };
+            if (mirror) { icon.RenderTransformOrigin = new Point(0.5, 0.5); icon.RenderTransform = new ScaleTransform(-1, 1); }
+            bool current = step.Side == side || side == ImageSide.Below && step.Side == ImageSide.Auto;
+            var item = new MenuItem { Header = header, Icon = icon, IsChecked = current, Tag = "side" };
+            item.Click += (_, _) => SetSide(step, side);
+            yield return item;
+        }
+    }
+
+    private void SetSide(Step step, ImageSide side)
+    {
+        // Choosing "below" for a screenshot that was already below changes nothing you can see, except in a handbook,
+        // which then stops putting it beside the text.
+        step.Side = side;
+        SetStatus(side switch
+        {
+            ImageSide.Left => $"The picture in {NameOf(step)} is now on the left, with the text beside it.",
+            ImageSide.Right => $"The picture in {NameOf(step)} is now on the right, with the text beside it.",
+            _ => $"The picture in {NameOf(step)} is now below the text.",
+        });
+    }
+
+    private void PictureSide_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || StepOf(sender) is not { } step) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        foreach (var item in SideItems(step)) menu.Items.Add(item);
+        menu.IsOpen = true;
+    }
+
     // The screenshot's right-click menu.
 
     private void ScreenshotMenu_Opened(object sender, RoutedEventArgs e)
     {
-        if (sender is ContextMenu menu && menu.Items.OfType<MenuItem>().FirstOrDefault(m => (string?)m.Tag == "paste") is { } paste)
+        if (sender is not ContextMenu menu) return;
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => (string?)m.Tag == "paste") is { } paste)
             paste.IsEnabled = PastedScreenshots.HasPictures(SafeClipboard());
+        // The position choices, built fresh so the tick shows the current one.
+        foreach (var old in menu.Items.OfType<FrameworkElement>().Where(m => (string?)m.Tag == "side").ToList()) menu.Items.Remove(old);
+        if (menu.DataContext is Step step)
+        {
+            // Just above the separator before "Remove screenshot".
+            int at = menu.Items.IndexOf(menu.Items.OfType<Separator>().Last());
+            menu.Items.Insert(at++, new Separator { Tag = "side" });
+            foreach (var item in SideItems(step)) menu.Items.Insert(at++, item);
+        }
     }
 
     private void CropScreenshot_Click(object sender, RoutedEventArgs e)
@@ -623,7 +709,7 @@ public partial class MainWindow : Window
             var files = PastedScreenshots.PictureFiles(data);
             string path = files.Count > 0 ? PastedScreenshots.SaveFile(files[0], _guide) : PastedScreenshots.Save(data, _guide)[0];
             SetScreenshot(step, path);
-            SetStatus($"Step {step.Number}: screenshot replaced.");
+            SetStatus($"Screenshot replaced in {NameOf(step)}.");
         }
         catch (Exception ex)
         {
@@ -634,13 +720,13 @@ public partial class MainWindow : Window
     private void ReplaceWithFile_Click(object sender, RoutedEventArgs e)
     {
         if (StepOf(sender) is not { } step) return;
-        var dlg = new OpenFileDialog { Title = $"Choose a picture for step {step.Number}", Filter = PastedScreenshots.FileFilter };
+        var dlg = new OpenFileDialog { Title = $"Choose a picture for {NameOf(step)}", Filter = PastedScreenshots.FileFilter };
         if (CurrentGuideFolder() is { } folder) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog(this) != true) return;
         try
         {
             SetScreenshot(step, PastedScreenshots.SaveFile(dlg.FileName, _guide));
-            SetStatus($"Step {step.Number}: screenshot replaced.");
+            SetStatus($"Screenshot replaced in {NameOf(step)}.");
         }
         catch (Exception ex)
         {
@@ -654,7 +740,7 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetImage(image);
-            SetStatus($"Step {step.Number}: screenshot copied.");
+            SetStatus($"Screenshot of {NameOf(step)} copied.");
         }
         catch (Exception ex)
         {
@@ -666,7 +752,7 @@ public partial class MainWindow : Window
     {
         if (StepOf(sender) is not { } step) return;
         SetScreenshot(step, null);
-        SetStatus($"Step {step.Number}: screenshot removed. To add one, select the step and press Ctrl+V.");
+        SetStatus($"Screenshot removed from {NameOf(step)}. To add one, select it and press Ctrl+V.");
     }
 
     // Dropping picture files onto the window: new steps after the card they're dropped on, or at the end.
@@ -684,9 +770,8 @@ public partial class MainWindow : Window
         if (_recorder.IsRecording) return;
         var files = PastedScreenshots.PictureFiles(e.Data);
         if (files.Count == 0) return;
-        var target = (e.OriginalSource as FrameworkElement)?.DataContext as Step;
-        int index = target is not null && _guide.Steps.IndexOf(target) is >= 0 and var i ? i + 1 : _guide.Steps.Count;
-        AddPictureSteps(SavePictureFiles(files), index, "Added");
+        // Like pasting: into the item it's dropped on if that has no screenshot, otherwise new steps after it.
+        PasteScreenshots(e.Data, (e.OriginalSource as FrameworkElement)?.DataContext as Step);
         e.Handled = true;
     }
 
@@ -928,7 +1013,7 @@ public partial class MainWindow : Window
             step.ImagePath = step.OriginalImagePath;
             step.OriginalImagePath = null;
             step.CropRect = null;
-            SetStatus($"Step {step.Number}: showing the whole screenshot again.");
+            SetStatus($"Showing the whole screenshot in {NameOf(step)} again.");
         }
         else
         {
@@ -945,7 +1030,7 @@ public partial class MainWindow : Window
                 step.OriginalImagePath ??= step.ImagePath;
                 step.CropRect = r;
                 step.ImagePath = path;
-                SetStatus($"Step {step.Number}: cropped to {r.Width} × {r.Height} px. Click the crop button again to change or undo it.");
+                SetStatus($"Screenshot in {NameOf(step)} cropped to {r.Width} × {r.Height} px. Click the crop button again to change or undo it.");
             }
             catch (Exception ex)
             {

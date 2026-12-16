@@ -9,13 +9,19 @@ public readonly record struct TextRun(string Text, bool Bold);
 /// <summary>
 /// Plain data snapshot of a step so exports can run off the UI thread. <see cref="Blocks"/> is the formatted text
 /// (the plain description as paragraphs when there's no formatting); <see cref="Level"/> is 2 for a sub-section
-/// heading; <see cref="IsTip"/> marks text shown as a tip.
+/// heading; <see cref="IsTip"/> marks text shown as a tip; <see cref="Side"/> is where the screenshot goes.
 /// </summary>
 public sealed record ExportStep(int Number, string Description, string? ImagePath, StepKind Kind = StepKind.Step,
-    IReadOnlyList<Block>? Blocks = null, int Level = 1, bool IsTip = false)
+    IReadOnlyList<Block>? Blocks = null, int Level = 1, bool IsTip = false, ImageSide Side = ImageSide.Auto)
 {
     public IReadOnlyList<Block> Text => Blocks ?? RichText.FromPlain(Description);
     public bool IsSubsection => Kind == StepKind.Heading && Level == 2;
+
+    /// <summary>The screenshot goes beside the text (on the left or right) rather than under it.</summary>
+    public bool IsBeside => Side is ImageSide.Left or ImageSide.Right && ExportCommon.HasImage(this);
+
+    /// <summary>Alt text for the screenshot.</summary>
+    public string ImageAlt => Kind == StepKind.Step ? $"Step {Number}" : "Screenshot";
 }
 
 public abstract record TextNode;
@@ -26,8 +32,8 @@ public sealed record ListItemNode(Block Block, List<ListNode> Lists);
 public sealed record ExportGuide(string Title, IReadOnlyList<ExportStep> Steps)
 {
     public static ExportGuide From(Guide g) =>
-        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.ImagePath, s.Kind,
-            s.Kind == StepKind.Heading ? null : s.Blocks(), s.Kind == StepKind.Heading ? s.Level : 1, s.IsTipNote)).ToList());
+        new(g.Title, g.Steps.Select(s => new ExportStep(s.Number, s.Description, s.Kind == StepKind.Heading ? null : s.ImagePath, s.Kind,
+            s.Kind == StepKind.Heading ? null : s.Blocks(), s.Kind == StepKind.Heading ? s.Level : 1, s.IsTipNote, s.Side)).ToList());
 
     public int StepCount => Steps.Count(s => s.Kind == StepKind.Step);
     public int SectionCount => Steps.Count(s => s.Kind == StepKind.Heading);
@@ -113,6 +119,31 @@ public static class ExportCommon
     }
 
     public static bool HasImage(ExportStep s) => !string.IsNullOrEmpty(s.ImagePath) && File.Exists(s.ImagePath);
+
+    /// <summary>
+    /// In a PDF, text longer than this goes above its screenshot even if the screenshot was put beside it: a row of
+    /// text and picture side by side can't break across pages.
+    /// </summary>
+    public const int PdfBesideMaxTextLength = 1500;
+
+    /// <summary>The screenshot goes beside the text in a PDF.</summary>
+    public static bool PdfBeside(ExportStep s) => s.IsBeside && s.Description.Length <= PdfBesideMaxTextLength;
+
+    /// <summary>Widest a screenshot beside the text is shown in emails and web pages, in pixels.</summary>
+    public const int BesideImageWidth = 300;
+
+    /// <summary>
+    /// Width in inches to show a screenshot in a PDF: its size at 96 dpi, so small dialogs aren't blown up, but no
+    /// wider than <paramref name="maxWidthIn"/> and no taller than <paramref name="maxHeightIn"/>.
+    /// </summary>
+    public static double PdfWidthIn(string path, double maxWidthIn, double maxHeightIn)
+    {
+        var (pw, ph) = PngSize(path);
+        double aspect = pw > 0 && ph > 0 ? ph / (double)pw : 9.0 / 16.0;
+        double widthIn = Math.Min(maxWidthIn, pw > 0 ? pw / 96.0 : maxWidthIn);
+        if (widthIn * aspect > maxHeightIn) widthIn = maxHeightIn / aspect;
+        return widthIn;
+    }
 
     /// <summary>Display size for an image, scaled down to <paramref name="maxWidth"/> keeping aspect ratio.</summary>
     public static (int Width, int Height) FitWidth(string path, int maxWidth)

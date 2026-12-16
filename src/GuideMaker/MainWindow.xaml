@@ -276,14 +276,17 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
+                        <!-- Columns: number or icon | a picture on the left | text | a picture on the right | buttons.
+                             A picture below the text goes in the second row. -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
@@ -350,7 +353,7 @@
                             </Border>
 
                             <!-- Headings are plain text; steps and text can be formatted. -->
-                            <TextBox x:Name="HeadingBox" Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox x:Name="HeadingBox" Grid.Column="2" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                      TextWrapping="Wrap" VerticalAlignment="Top" AutomationProperties.Name="Heading">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource InlineEdit}">
@@ -371,7 +374,8 @@
                                     </Style>
                                 </TextBox.Style>
                             </TextBox>
-                            <ui:RichEdit x:Name="DescBox" Grid.Column="1" VerticalAlignment="Top" AutomationProperties.Name="Description">
+                            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                            <ui:RichEdit x:Name="DescBox" VerticalAlignment="Top" AutomationProperties.Name="Description">
                                 <ui:RichEdit.Style>
                                     <Style TargetType="ui:RichEdit" BasedOn="{StaticResource InlineRichEdit}">
                                         <Setter Property="FontSize" Value="15"/>
@@ -389,7 +393,7 @@
                             </ui:RichEdit>
 
                             <!-- Formatting buttons, while you're typing in the text -->
-                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="3,4,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="3,4,0,0">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -422,8 +426,9 @@
                                     <TextBlock Text="1." FontFamily="{StaticResource UiFont}" FontSize="13" FontWeight="SemiBold"/>
                                 </Button>
                             </StackPanel>
+                            </StackPanel>
 
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Top">
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Top">
                                 <Button Style="{StaticResource IconButton}" Content="&#xE70E;" AutomationProperties.Name="Move up" ToolTip="Move up" Click="MoveUp_Click"/>
                                 <Button Style="{StaticResource IconButton}" Content="&#xE70D;" AutomationProperties.Name="Move down" ToolTip="Move down" Click="MoveDown_Click"/>
                                 <Button Content="&#xE7A8;" AutomationProperties.Name="Crop" ToolTip="Crop the screenshot" Click="Crop_Click">
@@ -433,13 +438,37 @@
                                                 <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
                                                     <Setter Property="IsEnabled" Value="False"/>
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding IsStep}" Value="False">
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsStep}" Value="False"/>
+                                                        <Condition Binding="{Binding Image}" Value="{x:Null}"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Visibility" Value="Collapsed"/>
-                                                </DataTrigger>
+                                                </MultiDataTrigger>
                                                 <DataTrigger Binding="{Binding IsCropped}" Value="True">
                                                     <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
                                                     <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
                                                     <Setter Property="ToolTip" Value="Change or undo the crop"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="&#xE8A1;" AutomationProperties.Name="Picture position" Click="PictureSide_Click"
+                                        ToolTip="Where the picture goes: below the text, or beside it on the left or right">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Side}" Value="Left">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Side}" Value="Right">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -488,11 +517,33 @@
                                 <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;" AutomationProperties.Name="Delete" ToolTip="Delete" Click="Delete_Click"/>
                             </StackPanel>
 
-                            <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="7,10,0,0">
+                            <Grid>
                                 <Grid.Style>
                                     <Style TargetType="Grid">
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Grid.Column" Value="1"/>
+                                        <Setter Property="Grid.ColumnSpan" Value="4"/>
+                                        <Setter Property="Margin" Value="7,10,0,0"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsStep}" Value="False">
+                                            <DataTrigger Binding="{Binding Side}" Value="Left">
+                                                <Setter Property="Grid.Row" Value="0"/>
+                                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                                <Setter Property="Margin" Value="0,2,16,0"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Side}" Value="Right">
+                                                <Setter Property="Grid.Row" Value="0"/>
+                                                <Setter Property="Grid.Column" Value="3"/>
+                                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                                <Setter Property="Margin" Value="16,2,0,0"/>
+                                            </DataTrigger>
+                                            <!-- No space for a picture that isn't there (steps being recorded show a message here) -->
+                                            <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Heading">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -532,8 +583,22 @@
                                         </Style>
                                     </Border.Style>
                                     <Image Source="{Binding Image}" MaxHeight="420" Stretch="Uniform" StretchDirection="DownOnly"
-                                           ui:RoundedClip.Radius="7" Cursor="Hand" ToolTip="Double-click to crop. Right-click to replace, copy or remove the screenshot." MouseLeftButtonDown="Image_MouseDown"
-                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                           ui:RoundedClip.Radius="7" Cursor="Hand" ToolTip="Double-click to crop. Right-click to put it beside the text, or to replace, copy or remove it." MouseLeftButtonDown="Image_MouseDown"
+                                           RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Style.Triggers>
+                                                    <!-- Beside the text, a picture leaves the text room -->
+                                                    <DataTrigger Binding="{Binding Side}" Value="Left">
+                                                        <Setter Property="MaxWidth" Value="320"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Side}" Value="Right">
+                                                        <Setter Property="MaxWidth" Value="320"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                    </Image>
                                 </Border>
                                 <TextBlock Text="Working out what was clicked..." Foreground="{DynamicResource Muted}" FontStyle="Italic">
                                     <TextBlock.Style>

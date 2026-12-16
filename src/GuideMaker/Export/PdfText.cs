@@ -33,6 +33,9 @@ internal sealed record PdfTextStyle
     public Unit? LeadHang { get; init; }
 }
 
+/// <summary>A screenshot in a PDF: the file, how wide to show it, and the colour and width (points) of its border.</summary>
+internal sealed record PdfPicture(string Path, double WidthIn, Color Line, double LineWidth);
+
 /// <summary>Colours and size of a tip box.</summary>
 internal sealed record TipLook(Color Fill, Color? Border, Color Icon, Unit Indent, Unit Width, bool DropQuotes);
 
@@ -122,7 +125,46 @@ internal static class PdfText
     }
 
     /// <summary>A shaded box with a lightbulb and the tip's text.</summary>
-    public static void AddTip(Section section, IReadOnlyList<Block> blocks, TipLook look, double spaceBefore)
+    public static void AddPicture(Paragraph p, PdfPicture picture)
+    {
+        var img = p.AddImage(picture.Path);
+        img.LockAspectRatio = true;
+        img.Width = Unit.FromInch(picture.WidthIn);
+        img.LineFormat.Color = picture.Line;
+        img.LineFormat.Width = Unit.FromPoint(picture.LineWidth);
+    }
+
+    /// <summary>
+    /// Text with a screenshot beside it, on the left or the right: a table row <paramref name="widthIn"/> wide,
+    /// starting <paramref name="indent"/> from the left. (A row can't break across pages, so keep the text short.)
+    /// </summary>
+    public static void AddBeside(Section section, double widthIn, PdfPicture picture, bool pictureLeft, Action<DocumentElements> addText,
+        Unit? indent = null, double gapIn = 0.25)
+    {
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = table.RightPadding = table.TopPadding = table.BottomPadding = Unit.Zero;
+        var left = indent ?? Unit.Zero;
+        table.Rows.LeftIndent = left;
+        var pictureWidth = Unit.FromInch(picture.WidthIn + gapIn);
+        var textWidth = Unit.FromInch(widthIn) - left - pictureWidth;
+        table.AddColumn(pictureLeft ? pictureWidth : textWidth);
+        table.AddColumn(pictureLeft ? textWidth : pictureWidth);
+        var row = table.AddRow();
+        row.VerticalAlignment = VerticalAlignment.Top;
+        var ip = row.Cells[pictureLeft ? 0 : 1].AddParagraph();
+        ip.Format.Alignment = pictureLeft ? ParagraphAlignment.Left : ParagraphAlignment.Right;
+        ip.Format.SpaceBefore = Unit.FromPoint(2);
+        AddPicture(ip, picture);
+        addText(row.Cells[pictureLeft ? 1 : 0].Elements);
+    }
+
+    /// <summary>
+    /// A tip: a shaded box with a lightbulb, the text, and any screenshot, under the text or beside it
+    /// (<paramref name="side"/>). A screenshot under the text is made narrower if it doesn't fit in the box.
+    /// </summary>
+    public static void AddTip(Section section, IReadOnlyList<Block> blocks, TipLook look, double spaceBefore,
+        PdfPicture? picture = null, ImageSide side = ImageSide.Auto)
     {
         Gap(section, spaceBefore);
         var table = section.AddTable();
@@ -131,9 +173,15 @@ internal static class PdfText
         table.TopPadding = table.BottomPadding = Unit.FromPoint(7);
         table.LeftPadding = Unit.FromPoint(8);
         table.RightPadding = Unit.FromPoint(10);
+        var padding = Unit.FromPoint(18);
         var iconWidth = Unit.FromInch(0.4);
+        bool beside = picture is not null && side is ImageSide.Left or ImageSide.Right;
+        var pictureWidth = beside ? Unit.FromInch(picture!.WidthIn + 0.12) + padding : Unit.Zero;
+        var textWidth = look.Width - iconWidth - pictureWidth;
         table.AddColumn(iconWidth);
-        table.AddColumn(look.Width - iconWidth);
+        if (beside && side == ImageSide.Left) table.AddColumn(pictureWidth);
+        table.AddColumn(textWidth);
+        if (beside && side == ImageSide.Right) table.AddColumn(pictureWidth);
         var row = table.AddRow();
         row.Shading.Color = look.Fill;
         row.VerticalAlignment = VerticalAlignment.Top;
@@ -150,7 +198,22 @@ internal static class PdfText
             t.Font.Color = look.Icon;
             t.Font.Size = 9;
         }
-        Add(row.Cells[1].Elements, blocks, new PdfTextStyle { DropQuotes = look.DropQuotes });
+        int textCell = beside && side == ImageSide.Left ? 2 : 1;
+        Add(row.Cells[textCell].Elements, blocks, new PdfTextStyle { DropQuotes = look.DropQuotes });
+        if (picture is null) return;
+        if (beside)
+        {
+            var bp = row.Cells[side == ImageSide.Left ? 1 : 2].AddParagraph();
+            bp.Format.SpaceBefore = Unit.FromPoint(2);
+            bp.Format.Alignment = side == ImageSide.Left ? ParagraphAlignment.Left : ParagraphAlignment.Right;
+            AddPicture(bp, picture);
+        }
+        else
+        {
+            var pp = row.Cells[1].AddParagraph();
+            pp.Format.SpaceBefore = Unit.FromPoint(6);
+            AddPicture(pp, picture with { WidthIn = Math.Min(picture.WidthIn, (textWidth - padding).Inch) });
+        }
     }
 
     /// <summary>Empty space of the given height, in points (tables have no space before of their own).</summary>

@@ -12,7 +12,7 @@ public static class GuideStore
     // the ones they don't know (Rich is the formatted text; Description stays plain text for them).
     private sealed record StepDto(string Description, string? Image, string? AppName,
         string? OriginalImage = null, PixelRect? Crop = null, PixelRect? Highlight = null, StepKind? Kind = null,
-        string? Rich = null, int? Level = null, bool? Tip = null);
+        string? Rich = null, int? Level = null, bool? Tip = null, ImageSide? Side = null);
     private sealed record GuideDto(int Version, string Title, List<StepDto> Steps);
 
     private static readonly JsonSerializerOptions Json = new()
@@ -49,7 +49,8 @@ public static class GuideStore
                     originalName is null ? null : s.CropRect, s.HighlightRect, s.Kind == StepKind.Step ? null : s.Kind,
                     Rich: s.Kind != StepKind.Heading && RichText.HasFormatting(blocks) ? RichText.Serialize(blocks) : null,
                     Level: s.IsSubsection ? 2 : null,
-                    Tip: s.IsTipNote ? true : null));
+                    Tip: s.IsTipNote ? true : null,
+                    Side: entryName is not null && s.Side != ImageSide.Auto ? s.Side : null));
             }
             var dto = new GuideDto(1, guide.Title, steps);
             var entry = zip.CreateEntry("guide.json");
@@ -91,7 +92,7 @@ public static class GuideStore
             var step = new Step
             {
                 Description = sd.Description, RichText = sd.Rich, AppName = sd.AppName, HighlightRect = sd.Highlight,
-                Kind = sd.Kind ?? StepKind.Step, Level = sd.Level ?? 1, IsTip = sd.Tip == true
+                Kind = sd.Kind ?? StepKind.Step, Level = sd.Level ?? 1, IsTip = sd.Tip == true, Side = sd.Side ?? ImageSide.Auto
             };
             if (sd.Image is not null && zip.GetEntry(sd.Image) is { } img)
             {

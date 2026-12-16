@@ -35,8 +35,9 @@ public static class HandbookExporter
     private static readonly Unit NumberHang = Unit.FromInch(0.27);
 
     /// <summary>
-    /// Screenshots up to this wide (at 96 dpi) go beside their step's text, shown at most
-    /// <see cref="BesideWidthIn"/> wide; taller ones go below (a row beside the text can't break across pages).
+    /// Unless a position was chosen for it, a step's screenshot up to this wide (at 96 dpi) goes beside its text,
+    /// shown at most <see cref="BesideWidthIn"/> wide; taller ones go below (a row beside the text can't break
+    /// across pages). A screenshot put on the left or right is shown at most <see cref="BesideWidthIn"/> wide.
     /// </summary>
     private const double BesideMaxWidthIn = 3.4;
     private const double BesideWidthIn = 3.1;
@@ -115,14 +116,18 @@ public static class HandbookExporter
                     break;
                 }
                 case StepKind.Note when step.IsTip:
-                    PdfText.AddTip(body, step.Text, tip, spaceBefore: first ? 0 : 8);
+                {
+                    bool beside = ExportCommon.PdfBeside(step);
+                    var picture = ExportCommon.HasImage(step)
+                        ? Picture(step.ImagePath!, beside ? BesideWidthIn - 0.5 : contentWidthIn, maxImageHeightIn) : null;
+                    // A tip is narrower than the page, unless a picture beside its text needs the room.
+                    var look = beside && picture is not null ? tip with { Width = Unit.FromInch(contentWidthIn - 0.6) } : tip;
+                    PdfText.AddTip(body, step.Text, look, spaceBefore: first ? 0 : 8, picture, beside ? step.Side : ImageSide.Below);
                     PdfText.Gap(body, 4);
                     break;
+                }
                 case StepKind.Note:
-                    PdfText.Add(body.Elements, step.Text, new PdfTextStyle
-                    {
-                        SpaceBefore = first || previous == StepKind.Heading ? 0 : 8, SpaceAfter = 4, LineGap = 3, DropQuotes = true
-                    });
+                    AddNote(body, step, contentWidthIn, maxImageHeightIn, spaceBefore: first || previous == StepKind.Heading ? 0 : 8);
                     break;
                 default:
                     AddStep(body, step, contentWidthIn, maxImageHeightIn, previous);
@@ -195,11 +200,42 @@ public static class HandbookExporter
         double aspect = pw > 0 && ph > 0 ? ph / (double)pw : 9.0 / 16.0;
         double naturalWidthIn = pw > 0 ? pw / 96.0 : contentWidthIn;
         double besideWidthIn = Math.Min(naturalWidthIn, BesideWidthIn);
-        bool beside = naturalWidthIn <= BesideMaxWidthIn && besideWidthIn * aspect <= BesideMaxHeightIn &&
-                      step.Description.Length <= BesideMaxTextLength;
+        bool beside = step.Side switch
+        {
+            ImageSide.Left or ImageSide.Right => ExportCommon.PdfBeside(step),
+            ImageSide.Below => false,
+            _ => naturalWidthIn <= BesideMaxWidthIn && besideWidthIn * aspect <= BesideMaxHeightIn &&
+                 step.Description.Length <= BesideMaxTextLength,
+        };
+
+        if (beside && step.Side == ImageSide.Left)
+        {
+            // The number at the margin as usual, then the screenshot, then the text.
+            PdfText.Gap(body, spaceBefore);
+            var picture = Picture(step.ImagePath!, BesideWidthIn, Math.Min(BesideMaxHeightIn, maxImageHeightIn));
+            const double leftGapIn = 0.25;
+            var table = body.AddTable();
+            table.Borders.Visible = false;
+            table.LeftPadding = table.RightPadding = table.TopPadding = Unit.Zero;
+            table.BottomPadding = Unit.FromPoint(6);
+            table.AddColumn(StepIndent);
+            table.AddColumn(Unit.FromInch(picture.WidthIn + leftGapIn));
+            table.AddColumn(Unit.FromInch(contentWidthIn - picture.WidthIn - leftGapIn) - StepIndent);
+            var row = table.AddRow();
+            row.VerticalAlignment = VerticalAlignment.Top;
+            var np = row.Cells[0].AddParagraph();
+            np.Format.LeftIndent = StepIndent - NumberHang;
+            np.AddText(number + ".");
+            var lp = row.Cells[1].AddParagraph();
+            lp.Format.SpaceBefore = Unit.FromPoint(2);
+            PdfText.AddPicture(lp, picture);
+            PdfText.Add(row.Cells[2].Elements, step.Text, textStyle with { Indent = Unit.Zero, LeadHang = null, Lead = null });
+            return;
+        }
 
         if (beside)
         {
+            besideWidthIn = Picture(step.ImagePath!, BesideWidthIn, Math.Min(BesideMaxHeightIn, maxImageHeightIn)).WidthIn;
             // Text on the left, the screenshot on the right, as in a printed handbook.
             PdfText.Gap(body, spaceBefore);
             const double gapIn = 0.25;
@@ -228,6 +264,33 @@ public static class HandbookExporter
         para.Format.SpaceAfter = Unit.FromPoint(8);
         AddImage(para, step.ImagePath!, widthIn);
     }
+
+    /// <summary>Text (not a tip) and its screenshot: under the text, or beside it if it was put on the left or right.</summary>
+    private static void AddNote(Section body, ExportStep step, double contentWidthIn, double maxImageHeightIn, double spaceBefore)
+    {
+        var style = new PdfTextStyle { SpaceBefore = spaceBefore, SpaceAfter = 4, LineGap = 3, DropQuotes = true };
+        if (!ExportCommon.HasImage(step))
+        {
+            PdfText.Add(body.Elements, step.Text, style);
+            return;
+        }
+        if (ExportCommon.PdfBeside(step))
+        {
+            PdfText.Gap(body, spaceBefore);
+            PdfText.AddBeside(body, contentWidthIn, Picture(step.ImagePath!, BesideWidthIn, Math.Min(BesideMaxHeightIn, maxImageHeightIn)),
+                step.Side == ImageSide.Left, into => PdfText.Add(into, step.Text, style with { SpaceBefore = 0, SpaceAfter = 0 }));
+            PdfText.Gap(body, 8);
+            return;
+        }
+        PdfText.Add(body.Elements, step.Text, style with { SpaceAfter = 6, KeepWithNext = true });
+        var para = body.AddParagraph();
+        para.Format.Alignment = ParagraphAlignment.Center;
+        para.Format.SpaceAfter = Unit.FromPoint(8);
+        PdfText.AddPicture(para, Picture(step.ImagePath!, contentWidthIn, maxImageHeightIn));
+    }
+
+    private static PdfPicture Picture(string file, double maxWidthIn, double maxHeightIn) =>
+        new(file, ExportCommon.PdfWidthIn(file, maxWidthIn, maxHeightIn), new Color(0xC8, 0xC8, 0xC8), 0.75);
 
     private static void AddImage(Paragraph p, string file, double widthIn)
     {

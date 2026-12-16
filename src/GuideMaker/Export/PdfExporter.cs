@@ -97,42 +97,49 @@ public static class PdfExporter
                 AddText(p, step.Description, bold: false);
                 continue;
             }
+            // Screenshots are shown at most ~96 dpi so small dialogs aren't blown up, and never taller than a page.
+            PdfPicture? Picture(double maxWidthIn) => ExportCommon.HasImage(step)
+                ? new PdfPicture(step.ImagePath!, ExportCommon.PdfWidthIn(step.ImagePath!, maxWidthIn, maxImageHeightIn), Colors.LightGray, 0.5)
+                : null;
+
             if (step.IsTip)
             {
-                PdfText.AddTip(section, step.Text, tip, spaceBefore: 10);
+                bool tipBeside = ExportCommon.PdfBeside(step);
+                PdfText.AddTip(section, step.Text, tip, spaceBefore: 10, Picture(tipBeside ? BesideWidthIn - 0.4 : contentWidthIn),
+                    tipBeside ? step.Side : ImageSide.Below);
                 PdfText.Gap(section, 4);
                 continue;
             }
             int number = step.Number;
-            PdfText.Add(section.Elements, step.Text, new PdfTextStyle
+            var style = new PdfTextStyle
             {
                 SpaceBefore = 14,
                 SpaceAfter = 6,
                 KeepWithNext = ExportCommon.HasImage(step),
                 Lead = step.Kind == StepKind.Step ? p => p.AddFormattedText($"Step {number}.  ", TextFormat.Bold) : null
-            });
+            };
 
-            if (ExportCommon.HasImage(step))
+            if (ExportCommon.PdfBeside(step))
             {
-                var (pw, ph) = ExportCommon.PngSize(step.ImagePath!);
-                double aspect = pw > 0 && ph > 0 ? ph / (double)pw : 9.0 / 16.0;
-                // Screenshots are shown at most ~96 dpi so small dialogs aren't blown up, and never taller than a page.
-                double widthIn = Math.Min(contentWidthIn, pw > 0 ? pw / 96.0 : contentWidthIn);
-                if (widthIn * aspect > maxImageHeightIn) widthIn = maxImageHeightIn / aspect;
-
-                var ip = section.AddParagraph();
-                var img = ip.AddImage(step.ImagePath!);
-                img.LockAspectRatio = true;
-                img.Width = Unit.FromInch(widthIn);
-                img.LineFormat.Color = Colors.LightGray;
-                img.LineFormat.Width = Unit.FromPoint(0.5);
+                PdfText.Gap(section, 14);
+                PdfText.AddBeside(section, contentWidthIn, Picture(BesideWidthIn)!, step.Side == ImageSide.Left,
+                    into => PdfText.Add(into, step.Text, style with { SpaceBefore = 0, SpaceAfter = 0, KeepWithNext = false }));
+                PdfText.Gap(section, 6);
+                continue;
             }
+
+            PdfText.Add(section.Elements, step.Text, style);
+            if (Picture(contentWidthIn) is { } picture)
+                PdfText.AddPicture(section.AddParagraph(), picture);
         }
 
         var renderer = new PdfDocumentRenderer { Document = doc };
         renderer.RenderDocument();
         renderer.PdfDocument.Save(path);
     }
+
+    /// <summary>Widest a screenshot beside the text is shown, in inches.</summary>
+    private const double BesideWidthIn = 3.0;
 
     /// <summary>Adds text, turning line breaks (from multi-line notes) into PDF line breaks.</summary>
     private static void AddText(Paragraph p, string text, bool bold)

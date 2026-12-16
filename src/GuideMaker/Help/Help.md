@@ -34,11 +34,22 @@ You can also add screenshots you take yourself, for example of a window that can
 1. Take the screenshot: press `Windows+Shift+S` and drag across what you want, or press `Print Screen`. A picture copied in a browser, or picture files copied in File Explorer, work too.
 2. In Guide Maker, select the step it goes after, and press `Ctrl+V`.
 
-The screenshot becomes a new numbered step after the one you selected (at the end if nothing is selected), ready for you to type what to do. If the selected step has no screenshot yet, the screenshot goes into that step instead. You can also use **Add: Screenshot** at the bottom of the window, or the **+** button on a step.
+The screenshot becomes a new numbered step after the one you selected (at the end if nothing is selected), ready for you to type what to do. If the selected step, text or tip has no screenshot yet, the screenshot goes into it instead. You can also use **Add: Screenshot** at the bottom of the window, or the **+** button on a step.
 
 - To add pictures saved as files, choose **Picture files** from **Add: Screenshot** or the **+** button, or drag them from File Explorer onto a step. Each picture becomes a step, in file-name order.
 - Right-click a step's screenshot to replace it with the screenshot you copied or a picture file, to copy it, or to remove it.
-- While you're typing in a step, `Ctrl+V` pastes text as usual. If you've copied only a picture, it's added as a screenshot.
+- While you're typing in a step, text or tip, `Ctrl+V` pastes text as usual. If you've copied only a picture, it goes into what you're typing in (or, if that already has a screenshot, into a new step after it).
+- Text and tips can have a screenshot too: click in one, or select it, and press `Ctrl+V`.
+
+### Text beside a picture
+
+A screenshot goes under its text unless you choose otherwise. To put the text beside it, click the picture position button on the step, text or tip (next to the crop button), or right-click the screenshot, and choose:
+
+- **Picture below the text**
+- **Picture on the left, text beside it**
+- **Picture on the right, text beside it**
+
+Emails, web pages and PDFs show it the same way. In a PDF, very long text (more than about 1,500 characters) still goes above its screenshot, because a picture and its text side by side can't be split across two pages. A PDF handbook puts small screenshots beside their step's text anyway, unless you choose **Picture below the text**.
 
 ## Edit steps {#edit}
 

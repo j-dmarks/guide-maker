@@ -40,33 +40,62 @@ public static class HtmlExporter
                     sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" " +
                               $"style=\"border-collapse:collapse;margin:14px 0 6px 0;width:100%;max-width:{ExportCommon.MaxImageWidth}px;\"><tr>" +
                               $"<td style=\"{Font}font-size:11pt;background:{TipBg};border-left:4px solid {TipBorder};padding:10px 14px;\">");
-                    AppendText(sb, step.Text, "&#x1F4A1; <b>Tip:</b> ");
+                    AppendBody(sb, step, embedding, "&#x1F4A1; <b>Tip:</b> ", ExportCommon.MaxImageWidth - 32);
                     sb.Append("</td></tr></table>");
                     break;
                 case StepKind.Note:
                     sb.Append("<div style=\"margin:14px 0 6px 0;\">");
-                    AppendText(sb, step.Text, null);
+                    AppendBody(sb, step, embedding, null, ExportCommon.MaxImageWidth);
                     sb.Append("</div>");
                     break;
                 default:
                     sb.Append("<div style=\"margin:18px 0 6px 0;\">");
-                    AppendText(sb, step.Text, $"<b>Step {step.Number}.</b> ");
+                    AppendBody(sb, step, embedding, $"<b>Step {step.Number}.</b> ", ExportCommon.MaxImageWidth);
                     sb.Append("</div>");
                     break;
-            }
-
-            if (ExportCommon.HasImage(step))
-            {
-                var (w, h) = ExportCommon.FitWidth(step.ImagePath!, ExportCommon.MaxImageWidth);
-                string src = embedding == ImageEmbedding.DataUri
-                    ? "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(step.ImagePath!))
-                    : new Uri(step.ImagePath!).AbsoluteUri;
-                sb.Append($"<p style=\"margin:0 0 6px 0;\"><img src=\"{src}\" width=\"{w}\" height=\"{h}\" " +
-                          $"alt=\"Step {step.Number}\" style=\"width:{w}px;height:{h}px;border:1px solid #d0d0d0;\"></p>");
             }
         }
         sb.Append("</div>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// An item's text and screenshot: the screenshot under the text, or beside it in a table (email programs lay
+    /// out tables more reliably than floating pictures).
+    /// </summary>
+    private static void AppendBody(StringBuilder sb, ExportStep step, ImageEmbedding embedding, string? lead, int maxImageWidth)
+    {
+        if (!ExportCommon.HasImage(step))
+        {
+            AppendText(sb, step.Text, lead);
+            return;
+        }
+        if (!step.IsBeside)
+        {
+            AppendText(sb, step.Text, lead);
+            sb.Append($"<p style=\"margin:6px 0 0 0;\">{Img(step, embedding, maxImageWidth)}</p>");
+            return;
+        }
+        var (w, _) = ExportCommon.FitWidth(step.ImagePath!, ExportCommon.BesideImageWidth);
+        string picture = $"<td valign=\"top\" width=\"{w + 16}\" style=\"vertical-align:top;width:{w + 16}px;" +
+                         $"padding:{(step.Side == ImageSide.Left ? "2px 16px 0 0" : "2px 0 0 16px")};\">{Img(step, embedding, ExportCommon.BesideImageWidth)}</td>";
+        sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;\"><tr>");
+        if (step.Side == ImageSide.Left) sb.Append(picture);
+        sb.Append("<td valign=\"top\" style=\"vertical-align:top;\">");
+        AppendText(sb, step.Text, lead);
+        sb.Append("</td>");
+        if (step.Side == ImageSide.Right) sb.Append(picture);
+        sb.Append("</tr></table>");
+    }
+
+    private static string Img(ExportStep step, ImageEmbedding embedding, int maxWidth)
+    {
+        var (w, h) = ExportCommon.FitWidth(step.ImagePath!, maxWidth);
+        string src = embedding == ImageEmbedding.DataUri
+            ? "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(step.ImagePath!))
+            : new Uri(step.ImagePath!).AbsoluteUri;
+        return $"<img src=\"{src}\" width=\"{w}\" height=\"{h}\" alt=\"{Enc(step.ImageAlt)}\" " +
+               $"style=\"width:{w}px;height:{h}px;border:1px solid #d0d0d0;\">";
     }
 
     private const string TipBg = "#FFF6DB";

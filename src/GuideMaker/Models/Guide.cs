@@ -33,6 +33,19 @@ public enum StepKind
     Note
 }
 
+/// <summary>Where a screenshot goes, next to its text.</summary>
+public enum ImageSide
+{
+    /// <summary>Not chosen: under the text, except that a PDF handbook puts small screenshots beside it.</summary>
+    Auto,
+    /// <summary>Under the text, everywhere.</summary>
+    Below,
+    /// <summary>On the left, with the text beside it.</summary>
+    Left,
+    /// <summary>On the right, with the text beside it.</summary>
+    Right
+}
+
 /// <summary>A rectangle in image pixels.</summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height);
 
@@ -49,6 +62,7 @@ public sealed class Step : Observable
     private string? _richText;
     private int _level = 1;
     private bool _isTip;
+    private ImageSide _side;
 
     /// <summary>Step number within its section; 0 for headings and notes.</summary>
     public int Number { get => _number; set => Set(ref _number, value); }
@@ -106,6 +120,9 @@ public sealed class Step : Observable
     }
 
     public BitmapSource? Image { get => _image; private set => Set(ref _image, value); }
+
+    /// <summary>Where the screenshot goes: under the text, or beside it on the left or right.</summary>
+    public ImageSide Side { get => _side; set => Set(ref _side, value); }
 
     /// <summary>The uncropped screenshot, when the user has cropped this step (null otherwise).</summary>
     public string? OriginalImagePath
