@@ -25,6 +25,7 @@ public partial class HelpWindow : Window
     private readonly List<Part> _parts = new();
     private bool _syncing; // the contents are following the scroll position, so don't scroll back
     private Part? _jumpedTo; // set while scrolling to a part chosen in the contents
+    private int _goToRequest; // counts GoTo calls, so a delayed one never overrides a newer one
 
     /// <summary>Shows the help (only one window at a time), at a part such as "shortcuts" or "about".</summary>
     public static HelpWindow ShowHelp(string? topic = null)
@@ -52,7 +53,11 @@ public partial class HelpWindow : Window
         Build(LoadText());
         AddAbout();
         Contents.ItemsSource = _parts;
+        // The page starts at the top anyway. Selecting through Contents_SelectionChanged would queue a scroll to the top
+        // that runs after ShowHelp's GoTo, and undo it.
+        _syncing = true;
         Contents.SelectedIndex = 0;
+        _syncing = false;
     }
 
     public IReadOnlyList<Part> Parts => _parts;
@@ -71,8 +76,11 @@ public partial class HelpWindow : Window
     public void GoTo(string id)
     {
         if (_parts.FirstOrDefault(p => p.Id == id) is not { } part) return;
+        int request = ++_goToRequest;
         void Scroll()
         {
+            if (request != _goToRequest) return; // another part was asked for since
+            UpdateLayout(); // where the part is depends on the page being laid out at the window's size
             double y = part.Element.TranslatePoint(new Point(0, 0), Body).Y;
             _syncing = true;
             Contents.SelectedItem = part;
