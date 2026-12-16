@@ -10,6 +10,9 @@ Each version's section becomes its release notes on GitHub. It's also what peopl
 - Sub-sections: smaller headings inside a section, indented under it in a handbook's contents. Add one from the **Add** bar or the **+** button on a step.
 - Tips: text in a shaded box with a lightbulb. Add one from the **Add** bar or the **+** button, or click the lightbulb on any text.
 - Guides with formatting still open in older versions of Guide Maker, without the formatting.
+- Paste screenshots: take a screenshot with `Windows+Shift+S` or `Print Screen`, select a step and press `Ctrl+V`. It becomes a new step after the one you selected, or goes into the selected step if it has no screenshot. Picture files work too: copy them in File Explorer, drag them onto a step, or use **Add: Screenshot**.
+- Right-click a screenshot to replace it with one you copied or a picture file, to copy it, or to remove it.
+- Record into the middle of a guide: click the **+** button on a step or heading and choose **Record new steps below** (or **above**). The new steps go in that place instead of at the end.
 
 ## 1.1.2
 

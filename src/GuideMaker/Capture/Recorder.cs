@@ -81,9 +81,40 @@ public sealed class Recorder : IDisposable
 
     public event Action<Step>? StepCaptured;
 
-    public void Start(Guide guide)
+    /// <summary>Steps added by this recording so far.</summary>
+    public int RecordedCount { get; private set; }
+
+    /// <summary>True when new steps go at the end; otherwise each goes after <see cref="_after"/> (or at the top when it's null).</summary>
+    private bool _append = true;
+    private Step? _after;
+
+    /// <summary>Adds a new step where this recording is putting its steps.</summary>
+    private void AddStep(Step step)
+    {
+        var steps = Guide!.Steps;
+        int index;
+        if (_append) index = steps.Count;
+        else if (_after is null) index = 0;
+        else
+        {
+            index = steps.IndexOf(_after) + 1;
+            if (index == 0) { _append = true; index = steps.Count; } // the step it followed was deleted: carry on at the end
+        }
+        steps.Insert(index, step);
+        if (!_append) _after = step;
+        RecordedCount++;
+    }
+
+    /// <summary>
+    /// Starts recording. New steps go at the end of the guide, or with <paramref name="insertAt"/> at that position
+    /// (0 is the top), each one after the one before.
+    /// </summary>
+    public void Start(Guide guide, int? insertAt = null)
     {
         Guide = guide;
+        _append = insertAt is null || insertAt >= guide.Steps.Count;
+        _after = !_append && insertAt > 0 ? guide.Steps[insertAt.Value - 1] : null;
+        RecordedCount = 0;
         IsPaused = false;
         _last = null;
         _browserByPid.Clear();
@@ -197,7 +228,7 @@ public sealed class Recorder : IDisposable
             return;
         }
 
-        WriteLog($"---- step {Guide.Steps.Count + 1}: {button} click at {x},{y} in {Native.GetProcessExeName(pid)} " +
+        WriteLog($"---- step {RecordedCount + 1}: {button} click at {x},{y} in {Native.GetProcessExeName(pid)} " +
                  $"[{Native.GetClassName(hwnd)}]{(popupBounds is null ? "" : " popup " + popupBounds)}");
 
         // Ask UI Automation what's under the mouse right away, while the app is still in its pre-click state.
@@ -220,7 +251,7 @@ public sealed class Recorder : IDisposable
         }
 
         var step = new Step { Description = "Capturing...", IsPending = true };
-        Guide.Steps.Add(step);
+        AddStep(step);
         var click = new RecordedClick { Step = step, Button = button, X = x, Y = y, Time = now };
         _last = click;
         StepCaptured?.Invoke(step);

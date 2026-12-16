@@ -14,6 +14,10 @@ internal static class Native
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const uint LLMHF_INJECTED = 0x01;
 
+    /// <summary>Compares file names the way File Explorer sorts them ("Shot 2" before "Shot 10").</summary>
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int StrCmpLogicalW(string a, string b);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT { public int X; public int Y; }
 

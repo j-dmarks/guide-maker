@@ -312,15 +312,39 @@ public partial class MainWindow : Window
 
     // ---------------- Recording ----------------
 
-    private void Record_Click(object sender, RoutedEventArgs e)
+    private void Record_Click(object sender, RoutedEventArgs e) => StartRecording(null);
+
+    /// <summary>Where a recording that starts at <paramref name="index"/> puts its steps, for the status bar.</summary>
+    private string WhereText(int index)
+    {
+        if (index <= 0) return "at the top of the guide";
+        var before = _guide.Steps[Math.Min(index, _guide.Steps.Count) - 1];
+        return before.Kind switch
+        {
+            StepKind.Heading => $"under \"{OneLine(before.Description)}\"",
+            StepKind.Step => $"after step {before.Number}",
+            _ => before.IsTip ? "after the tip" : "after the text",
+        };
+    }
+
+    private static string OneLine(string text)
+    {
+        string t = string.Join(" ", text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return t.Length > 50 ? t[..47] + "..." : t;
+    }
+
+    /// <summary>Starts recording. New steps go at the end, or at <paramref name="insertAt"/> (0 is the top), one after another.</summary>
+    private void StartRecording(int? insertAt)
     {
         if (_recorder.IsRecording) return;
+        if (insertAt >= _guide.Steps.Count) insertAt = null;
+        _recordingWhere = insertAt is { } at ? WhereText(at) : null;
         _recorder.Mode = CaptureModeBox.SelectedIndex == 1 ? Capture.CaptureMode.FullScreen : Capture.CaptureMode.ActiveWindow;
         _recorder.PageOnly = PageOnlyBox.IsChecked == true;
         _recorder.HighlightColor = _settings.Highlight();
         try
         {
-            _recorder.Start(_guide);
+            _recorder.Start(_guide, insertAt);
         }
         catch (Exception ex)
         {
@@ -334,8 +358,13 @@ public partial class MainWindow : Window
         _bar.Show();
         UpdateBar();
         if (_settings.MinimizeWhileRecording) WindowState = WindowState.Minimized;
-        SetStatus("Recording... every click in another application becomes a step.");
+        SetStatus(_recordingWhere is null
+            ? "Recording... every click in another application becomes a step."
+            : $"Recording... every click in another application becomes a step, added {_recordingWhere}.");
     }
+
+    /// <summary>Where the current recording is adding its steps, when it isn't at the end.</summary>
+    private string? _recordingWhere;
 
     private void CaptureMode_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -354,7 +383,11 @@ public partial class MainWindow : Window
         _bar = null;
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        SetStatus($"Recording stopped. {_guide.StepCount} steps. Edit descriptions, then Copy all or Export.");
+        int added = _recorder.RecordedCount;
+        SetStatus(_recordingWhere is null
+            ? $"Recording stopped. {_guide.StepCount} steps. Edit descriptions, then Copy all or Export."
+            : $"Recording stopped. Added {added} step{(added == 1 ? "" : "s")} {_recordingWhere}. Edit descriptions, then Copy all or Export.");
+        _recordingWhere = null;
     }
 
     // ---------------- Step editing ----------------
@@ -400,6 +433,29 @@ public partial class MainWindow : Window
         Add("Sub-section heading above", "\uE290", StepKind.Heading, below: false, level: 2);
         Add("Text above", "\uE70B", StepKind.Note, below: false);
         Add("Tip above", "\uE82F", StepKind.Note, below: false, tip: true);
+
+        // Screenshots from the clipboard or picture files, and recording from here.
+        menu.Items.Add(new Separator());
+        bool canPaste = PastedScreenshots.HasPictures(SafeClipboard());
+        void Action(string header, string glyph, Action click, bool enabled = true, string? gesture = null, string? tip = null)
+        {
+            var item = new MenuItem { Header = header, Icon = new TextBlock { Text = glyph }, IsEnabled = enabled, InputGestureText = gesture ?? "" };
+            if (tip is not null) { item.ToolTip = tip; ToolTipService.SetShowOnDisabled(item, true); }
+            item.Click += (_, _) => click();
+            menu.Items.Add(item);
+        }
+        string pasteTip = "Copy a screenshot first: press Windows+Shift+S and drag across what you want, or press Print Screen. " +
+                          "Picture files copied in File Explorer work too.";
+        if (s is { IsStep: true, ImagePath: null })
+            Action("Add the copied screenshot to this step", "\uE77F", () => PasteScreenshots(SafeClipboard(), s), canPaste, "Ctrl+V", canPaste ? null : pasteTip);
+        else
+            Action("Copied screenshot as a step below", "\uE77F", () => PasteScreenshots(SafeClipboard(), s, intoStep: false), canPaste, "Ctrl+V", canPaste ? null : pasteTip);
+        Action("Picture files as steps below...", "\uEB9F", () => AddPictureFiles(_guide.Steps.IndexOf(s) + 1));
+        menu.Items.Add(new Separator());
+        Action("Record new steps below", "\uE7C8", () => StartRecording(_guide.Steps.IndexOf(s) + 1),
+            tip: "Start recording, and put the new steps after this one, instead of at the end of the guide");
+        Action("Record new steps above", "\uE7C8", () => StartRecording(_guide.Steps.IndexOf(s)),
+            tip: "Start recording, and put the new steps before this one");
         menu.IsOpen = true;
     }
 
@@ -419,6 +475,220 @@ public partial class MainWindow : Window
     private void AddNote_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Note, _guide.Steps.Count);
 
     private void AddTip_Click(object sender, RoutedEventArgs e) => InsertItem(StepKind.Note, _guide.Steps.Count, tip: true);
+
+    // ---------------- Pasted and dropped screenshots ----------------
+
+    /// <summary>The clipboard's contents, or null if another program has it open right now.</summary>
+    private static IDataObject? SafeClipboard()
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try { return Clipboard.GetDataObject(); }
+            catch (System.Runtime.InteropServices.COMException) { Thread.Sleep(50); }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Pastes the pictures in <paramref name="data"/>. With <paramref name="intoStep"/>, a target step that has no
+    /// screenshot gets the (first) picture; the rest become new steps after the target, or at the end of the guide
+    /// when there's no target. Returns false if there was no picture.
+    /// </summary>
+    private bool PasteScreenshots(IDataObject? data, Step? target, bool intoStep = true)
+    {
+        if (_recorder.IsRecording || !PastedScreenshots.HasPictures(data)) return false;
+        List<string> paths;
+        try
+        {
+            var files = PastedScreenshots.PictureFiles(data!);
+            paths = files.Count > 0 ? SavePictureFiles(files) : PastedScreenshots.Save(data!, _guide);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not paste the picture", MessageBoxButton.OK, MessageBoxImage.Error);
+            return true;
+        }
+        if (paths.Count == 0) return true;
+
+        if (intoStep && target is { IsStep: true, ImagePath: null, IsPending: false } && _guide.Steps.Contains(target))
+        {
+            SetScreenshot(target, paths[0]);
+            paths.RemoveAt(0);
+            SetStatus($"Step {target.Number} now has the pasted screenshot.");
+            if (paths.Count == 0) return true;
+        }
+        int index = target is not null && _guide.Steps.IndexOf(target) is >= 0 and var i ? i + 1 : _guide.Steps.Count;
+        AddPictureSteps(paths, index, "Pasted");
+        return true;
+    }
+
+    /// <summary>Copies picture files into the guide, in file-name order (as File Explorer lists them).</summary>
+    private List<string> SavePictureFiles(IEnumerable<string> files)
+    {
+        var paths = new List<string>();
+        var failed = new List<string>();
+        foreach (var file in files.OrderBy(f => Path.GetFileName(f), Comparer<string>.Create(Native.StrCmpLogicalW)))
+        {
+            try { paths.Add(PastedScreenshots.SaveFile(file, _guide)); }
+            catch { failed.Add(Path.GetFileName(file)); }
+        }
+        if (failed.Count > 0)
+            MessageBox.Show(this, "These pictures couldn't be opened:\n\n" + string.Join("\n", failed), "Some pictures were skipped",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        return paths;
+    }
+
+    /// <summary>Adds a numbered step for each picture, starting at <paramref name="index"/>, and puts the cursor in the first one's text.</summary>
+    private void AddPictureSteps(IReadOnlyList<string> paths, int index, string how)
+    {
+        if (paths.Count == 0) return;
+        index = Math.Clamp(index, 0, _guide.Steps.Count);
+        Step? first = null;
+        foreach (string path in paths)
+        {
+            var step = new Step { Kind = StepKind.Step, Description = "Describe this step.", ImagePath = path };
+            _guide.Steps.Insert(index++, step);
+            first ??= step;
+        }
+        StepsList.SelectedItem = first;
+        FocusDescription(first!);
+        SetStatus(paths.Count == 1
+            ? $"{how} screenshot added as step {first!.Number}. Type what to do in this step."
+            : $"{how} {paths.Count} screenshots as steps {first!.Number} to {first.Number + paths.Count - 1}. Type what to do in each one.");
+    }
+
+    private void AddPictureFiles(int index)
+    {
+        if (_recorder.IsRecording) return;
+        var dlg = new OpenFileDialog { Title = "Choose pictures to add as steps", Filter = PastedScreenshots.FileFilter, Multiselect = true };
+        if (CurrentGuideFolder() is { } folder) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) != true) return;
+        AddPictureSteps(SavePictureFiles(dlg.FileNames), index, "Added");
+    }
+
+    /// <summary>Gives a step a new screenshot, replacing any it had (and its crop and click highlight).</summary>
+    private void SetScreenshot(Step step, string? path)
+    {
+        string? old = step.ImagePath, oldOriginal = step.OriginalImagePath;
+        step.HighlightRect = null;
+        step.CropRect = null;
+        step.OriginalImagePath = null;
+        step.ImagePath = path;
+        _guide.IsDirty = true;
+        // Old copies in this guide's temporary folder aren't used any more.
+        foreach (var f in new[] { old, oldOriginal })
+            if (f is not null && f != path && f.StartsWith(_guide.WorkFolder, StringComparison.OrdinalIgnoreCase)
+                && !_guide.Steps.Any(s => s != step && (s.ImagePath == f || s.OriginalImagePath == f)))
+                try { File.Delete(f); } catch { /* not important */ }
+    }
+
+    private void AddScreenshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        bool canPaste = PastedScreenshots.HasPictures(SafeClipboard());
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Top };
+        var paste = new MenuItem { Header = "Paste the copied screenshot", InputGestureText = "Ctrl+V", Icon = new TextBlock { Text = "\uE77F" }, IsEnabled = canPaste };
+        if (!canPaste)
+        {
+            paste.ToolTip = "Copy a screenshot first: press Windows+Shift+S and drag across what you want, or press Print Screen.";
+            ToolTipService.SetShowOnDisabled(paste, true);
+        }
+        paste.Click += (_, _) => PasteScreenshots(SafeClipboard(), null);
+        var files = new MenuItem { Header = "Picture files...", Icon = new TextBlock { Text = "\uEB9F" } };
+        files.Click += (_, _) => AddPictureFiles(_guide.Steps.Count);
+        menu.Items.Add(paste);
+        menu.Items.Add(files);
+        menu.IsOpen = true;
+    }
+
+    // The screenshot's right-click menu.
+
+    private void ScreenshotMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContextMenu menu && menu.Items.OfType<MenuItem>().FirstOrDefault(m => (string?)m.Tag == "paste") is { } paste)
+            paste.IsEnabled = PastedScreenshots.HasPictures(SafeClipboard());
+    }
+
+    private void CropScreenshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is { } step) CropStep(step);
+    }
+
+    private void ReplaceWithPasted_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is not { } step || !PastedScreenshots.HasPictures(SafeClipboard())) return;
+        try
+        {
+            var data = SafeClipboard()!;
+            var files = PastedScreenshots.PictureFiles(data);
+            string path = files.Count > 0 ? PastedScreenshots.SaveFile(files[0], _guide) : PastedScreenshots.Save(data, _guide)[0];
+            SetScreenshot(step, path);
+            SetStatus($"Step {step.Number}: screenshot replaced.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not paste the picture", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ReplaceWithFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is not { } step) return;
+        var dlg = new OpenFileDialog { Title = $"Choose a picture for step {step.Number}", Filter = PastedScreenshots.FileFilter };
+        if (CurrentGuideFolder() is { } folder) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            SetScreenshot(step, PastedScreenshots.SaveFile(dlg.FileName, _guide));
+            SetStatus($"Step {step.Number}: screenshot replaced.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not open the picture", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void CopyScreenshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is not { Image: { } image } step) return;
+        try
+        {
+            Clipboard.SetImage(image);
+            SetStatus($"Step {step.Number}: screenshot copied.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not copy the screenshot", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void RemoveScreenshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (StepOf(sender) is not { } step) return;
+        SetScreenshot(step, null);
+        SetStatus($"Step {step.Number}: screenshot removed. To add one, select the step and press Ctrl+V.");
+    }
+
+    // Dropping picture files onto the window: new steps after the card they're dropped on, or at the end.
+    // Preview events, so text boxes (which take drops themselves) don't get them; anything else is left alone.
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        if (PastedScreenshots.PictureFiles(e.Data).Count == 0) return;
+        e.Effects = _recorder.IsRecording ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (_recorder.IsRecording) return;
+        var files = PastedScreenshots.PictureFiles(e.Data);
+        if (files.Count == 0) return;
+        var target = (e.OriginalSource as FrameworkElement)?.DataContext as Step;
+        int index = target is not null && _guide.Steps.IndexOf(target) is >= 0 and var i ? i + 1 : _guide.Steps.Count;
+        AddPictureSteps(SavePictureFiles(files), index, "Added");
+        e.Handled = true;
+    }
 
     private void ToggleSubsection_Click(object sender, RoutedEventArgs e)
     {
@@ -578,6 +848,15 @@ public partial class MainWindow : Window
         if (ctrl && e.Key == Key.C && (shift || !inText))
         {
             Copy_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (ctrl && !shift && e.Key == Key.V && !_recorder.IsRecording && SafeClipboard() is { } data
+                 && PastedScreenshots.HasPictures(data) && !(inText && PastedScreenshots.HasText(data)))
+        {
+            // A copied screenshot (text still pastes as text while you're typing): into the step being edited or
+            // selected if it has no screenshot, otherwise as a new step after it.
+            var target = (Keyboard.FocusedElement as FrameworkElement)?.DataContext as Step ?? StepsList.SelectedItem as Step;
+            PasteScreenshots(data, target);
             e.Handled = true;
         }
         else if (ctrl && !shift && e.Key == Key.OemComma)

@@ -62,6 +62,8 @@ them installs the new version and then closes the app.
 | Action | How |
 |---|---|
 | Record | **Record** minimizes the app and shows a floating bar (Pause / Stop). Clicks on the bar are ignored. |
+| Record into the middle | The **+** button on a card → **Record new steps below** / **above**: the recorder inserts each new step after the previous one, starting there, instead of appending. If the step it last added is deleted while recording, it carries on at the end. The Record button still appends. |
+| Paste screenshots | **Ctrl+V** (when not typing, or when the clipboard holds only a picture) pastes a copied screenshot (`Windows+Shift+S`, Print Screen, "Copy image", picture files copied in File Explorer) as a new step after the selected item, or into the selected step if it has no screenshot. Also **Add → Screenshot**, the **+** menu, and dragging picture files onto a card. Right-click a screenshot to replace (copied screenshot or file), copy or remove it. Pictures are saved as PNG at 96 dpi; clipboard bitmaps' alpha is ignored. |
 | Capture area | *Capture window* (the clicked window, including open menus) or *Capture full screen* (whole monitor). |
 | Web page only | With *Capture window*, screenshots of Chrome, Edge, Brave, Vivaldi, Opera or Firefox are cropped to the web page (no tabs, address bar or bookmarks bar). Clicks on the browser's own toolbar still show the whole window. |
 | Edit | Click a description to edit it. Text in "quotes" is bolded in exports. Reorder or delete with the buttons on each card. |
@@ -80,7 +82,8 @@ them installs the new version and then closes the app.
 ## How it works
 
 - `Capture/MouseHook.cs` – system-wide low-level mouse hook (`WH_MOUSE_LL`).
-- `Capture/Recorder.cs` – screenshots on mouse-down, detects double-clicks, draws the orange highlight.
+- `Capture/Recorder.cs` – screenshots on mouse-down, detects double-clicks, draws the orange highlight. Steps go at the end, or after the previous new step when recording into the middle.
+- `Capture/PastedScreenshots.cs` – reads pasted or dropped pictures (clipboard PNG, bitmap or DIB, or picture files) and saves them as PNGs in the guide's work folder.
 - `Capture/ElementDescriber.cs` – Windows UI Automation finds the control that was clicked (button, menu item, field, tab, link...) and writes the sentence.
   The lookup starts at mouse-down and the click is held for up to 180 ms, so menus, drop-down lists and fields are described as they were *before* the click changed them.
   Web pages get extra handling: Chromium's accessibility is switched on when recording starts, images/labels that the browser reports as "the whole page" are resolved by searching down the page's tree, clicking a checkbox's label is described as the checkbox, and options picked from an open `<select>` list are described as *Select "X" from the "Y" drop-down*.

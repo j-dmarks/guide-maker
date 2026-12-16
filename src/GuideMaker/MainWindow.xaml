@@ -4,6 +4,7 @@
         xmlns:ui="clr-namespace:GuideMaker.Ui"
         Icon="pack://application:,,,/GuideMaker;component/Assets/GuideMaker.ico"
         Title="Guide Maker" Height="840" Width="1180" MinWidth="760" MinHeight="520"
+        AllowDrop="True" PreviewDragOver="Window_DragOver" PreviewDrop="Window_Drop"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource TextPrimary}" UseLayoutRounding="True">
     <Window.InputBindings>
@@ -173,6 +174,13 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE82F;" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Tip"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="AddScreenshot_Click" AutomationProperties.Name="Screenshot"
+                        ToolTip="A numbered step with a screenshot you copied (Ctrl+V), or with picture files">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE77F;" Foreground="{DynamicResource Muted}"/>
+                        <TextBlock Text="Screenshot"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Click="AddGuide_Click" AutomationProperties.Name="Saved guide as a section..."
@@ -476,7 +484,7 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Style="{StaticResource IconButton}" Content="&#xE710;" AutomationProperties.Name="Insert" ToolTip="Insert a heading, text or a tip here" Click="Insert_Click"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE710;" AutomationProperties.Name="Insert" ToolTip="Insert a heading, text, a tip or a screenshot here, or record new steps here" Click="Insert_Click"/>
                                 <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;" AutomationProperties.Name="Delete" ToolTip="Delete" Click="Delete_Click"/>
                             </StackPanel>
 
@@ -492,6 +500,28 @@
                                 </Grid.Style>
                                 <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8"
                                         Background="{DynamicResource WindowBg}">
+                                    <Border.ContextMenu>
+                                        <ContextMenu Opened="ScreenshotMenu_Opened">
+                                            <MenuItem Header="Crop..." Click="CropScreenshot_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE7A8;"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Replace with the copied screenshot" Tag="paste" InputGestureText="" Click="ReplaceWithPasted_Click"
+                                                      ToolTipService.ShowOnDisabled="True"
+                                                      ToolTip="Copy a screenshot first: press Windows+Shift+S and drag across what you want, or press Print Screen.">
+                                                <MenuItem.Icon><TextBlock Text="&#xE77F;"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Replace with a picture file..." Click="ReplaceWithFile_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xEB9F;"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Copy screenshot" Click="CopyScreenshot_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE8C8;"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator/>
+                                            <MenuItem Header="Remove screenshot" Click="RemoveScreenshot_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE74D;"/></MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Style.Triggers>
@@ -502,7 +532,7 @@
                                         </Style>
                                     </Border.Style>
                                     <Image Source="{Binding Image}" MaxHeight="420" Stretch="Uniform" StretchDirection="DownOnly"
-                                           ui:RoundedClip.Radius="7" Cursor="Hand" ToolTip="Double-click to crop" MouseLeftButtonDown="Image_MouseDown"
+                                           ui:RoundedClip.Radius="7" Cursor="Hand" ToolTip="Double-click to crop. Right-click to replace, copy or remove the screenshot." MouseLeftButtonDown="Image_MouseDown"
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
                                 </Border>
                                 <TextBlock Text="Working out what was clicked..." Foreground="{DynamicResource Muted}" FontStyle="Italic">
@@ -532,7 +562,7 @@
                 <TextBlock Text="Record your first guide" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,0,0,8"/>
                 <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" LineHeight="21"
-                           Text="Click Record, then do the task in the other application. Every click becomes a step with a screenshot and a description. Click Stop on the recording bar when you're done."/>
+                           Text="Click Record, then do the task in the other application. Every click becomes a step with a screenshot and a description. Click Stop on the recording bar when you're done. You can also paste screenshots you've copied (Ctrl+V)."/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                     <Button Style="{StaticResource PrimaryButton}" Click="Record_Click" AutomationProperties.Name="Start recording" MinHeight="36">
                         <StackPanel Orientation="Horizontal">

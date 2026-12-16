@@ -23,11 +23,28 @@ Click **Record** and do the task in any program or website. Every click becomes 
 
 To add more steps later, click **Record** again. New steps go at the end of the guide.
 
+### Record steps into the middle of a guide
+
+Forgot a step, or need a few more in the middle? Click the **+** button on a step or heading and choose **Record new steps below** (or **above**). Recording starts, and each click becomes a step in that place, one after another, instead of at the end. The steps after them are renumbered. On a section heading, **Record new steps below** records the first steps of that section.
+
+## Paste screenshots {#paste}
+
+You can also add screenshots you take yourself, for example of a window that can't be recorded, or a part of the screen.
+
+1. Take the screenshot: press `Windows+Shift+S` and drag across what you want, or press `Print Screen`. A picture copied in a browser, or picture files copied in File Explorer, work too.
+2. In Guide Maker, select the step it goes after, and press `Ctrl+V`.
+
+The screenshot becomes a new numbered step after the one you selected (at the end if nothing is selected), ready for you to type what to do. If the selected step has no screenshot yet, the screenshot goes into that step instead. You can also use **Add: Screenshot** at the bottom of the window, or the **+** button on a step.
+
+- To add pictures saved as files, choose **Picture files** from **Add: Screenshot** or the **+** button, or drag them from File Explorer onto a step. Each picture becomes a step, in file-name order.
+- Right-click a step's screenshot to replace it with the screenshot you copied or a picture file, to copy it, or to remove it.
+- While you're typing in a step, `Ctrl+V` pastes text as usual. If you've copied only a picture, it's added as a screenshot.
+
 ## Edit steps {#edit}
 
 - Click a description to change it. Put the names of buttons and menus in "quotes": they're shown in **bold** in emails and PDFs. You can also format text yourself: see [Format text](#format).
 - Use the arrows on a step to move it up or down, and the delete button to remove it. You can also select a step and press `Delete`.
-- The **+** button on a step adds a section or sub-section heading, text, a tip, or a numbered step without a screenshot, below or above it.
+- The **+** button on a step adds a section or sub-section heading, text, a tip, or a numbered step without a screenshot, below or above it. It can also add a screenshot you copied, and record new steps in that place.
 - Click the guide's title at the top to rename it. PDFs and saved files are named after it.
 
 ## Sections and text {#sections}
@@ -110,6 +127,7 @@ Settings are saved for your Windows account, so everyone who uses the same copy 
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+C` | Copy all. `Ctrl+C` works too when you're not editing text. |
 | `Ctrl+A` | Select all steps, when you're not editing text |
+| `Ctrl+V` | Paste a screenshot you copied, after the selected step. See [Paste screenshots](#paste). |
 | `Ctrl+B`, `Ctrl+I`, `Ctrl+U` | Bold, italic, underline, while you're editing a step, text or tip |
 | `Delete` | Delete the selected step |
 | `Ctrl+,` | Settings |
