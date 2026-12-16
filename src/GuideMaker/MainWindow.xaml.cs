@@ -252,8 +252,35 @@ public partial class MainWindow : Window
         if (e.NewItems is not null)
             foreach (Step s in e.NewItems) s.PropertyChanged += Step_PropertyChanged;
         UpdateEmptyState();
-        if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewItems?.Count == 1)
-            StepsList.ScrollIntoView(e.NewItems[0]);
+        if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewItems is [Step added])
+            ScrollToLater(added);
+    }
+
+    private Step? _scrollTarget;
+    private bool _scrollTargetToTop;
+
+    /// <summary>
+    /// Scrolls the list to <paramref name="step"/> once the list has caught up with the change. Never straight away
+    /// from a CollectionChanged handler: it can run before the list's own handler, and ScrollIntoView lays the list
+    /// out, which then finds more items than it has been told about and throws "An ItemsControl is inconsistent
+    /// with its items source" (seen when two items were added in a row). If it's called again before then, only
+    /// the last call counts. <paramref name="toTop"/> puts the item at the top of the list rather than just in view.
+    /// </summary>
+    private void ScrollToLater(Step step, bool toTop = false)
+    {
+        bool queued = _scrollTarget is not null;
+        _scrollTarget = step;
+        _scrollTargetToTop = toTop;
+        if (queued) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            var target = _scrollTarget;
+            bool top = _scrollTargetToTop;
+            _scrollTarget = null;
+            if (target is null || !_guide.Steps.Contains(target)) return;
+            if (top) StepsList.ScrollIntoView(_guide.Steps[^1]); // from below, so the target ends up at the top
+            StepsList.ScrollIntoView(target);
+        });
     }
 
     private void Step_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -478,6 +505,7 @@ public partial class MainWindow : Window
             });
 
         int added = 0;
+        int firstNew = _guide.Steps.Count;
         foreach (var (title, steps, file) in loaded)
         {
             if (steps.Count == 0 || steps[0].Kind != StepKind.Heading)
@@ -489,6 +517,7 @@ public partial class MainWindow : Window
             foreach (var step in steps) _guide.Steps.Add(step);
             added += steps.Count(x => x.Kind == StepKind.Step);
         }
+        if (firstNew < _guide.Steps.Count) ScrollToLater(_guide.Steps[firstNew], toTop: true); // the first new section's heading
         SetStatus(loaded.Count == 1
             ? $"Added \"{loaded[0].Title}\" as a section ({added} steps)."
             : $"Added {loaded.Count} guides as sections ({added} steps). Give the whole guide a title at the top.");

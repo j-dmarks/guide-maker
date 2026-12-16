@@ -3,6 +3,11 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
+## 1.1.2
+
+- Fixed: Guide Maker closed unexpectedly when you added a saved guide as a section to a guide that already had something in it, such as a section heading.
+- After you add saved guides as sections, the list shows the start of the first one you added.
+
 ## 1.1.1
 
 - Updating from 1.1.0 or earlier: save your guide before you click **Update now**. Those versions close unexpectedly once the update is in place, and anything not saved is lost. The update itself still works: open Guide Maker again to use the new version.
