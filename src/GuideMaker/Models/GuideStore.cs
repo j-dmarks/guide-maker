@@ -65,9 +65,19 @@ public static class GuideStore
     public static Guide Open(string path)
     {
         var guide = new Guide();
-        var (title, steps) = ReadSteps(path, guide);
-        guide.Title = title;
-        foreach (var step in steps) guide.Steps.Add(step);
+        try
+        {
+            var (title, steps) = ReadSteps(path, guide);
+            guide.Title = title;
+            foreach (var step in steps) guide.Steps.Add(step);
+        }
+        catch
+        {
+            // Nothing will use what was unpacked so far.
+            guide.Dispose();
+            try { Directory.Delete(guide.WorkFolder, recursive: true); } catch { /* CleanUp gets it later */ }
+            throw;
+        }
         guide.FilePath = path;
         guide.IsDirty = false;
         return guide;

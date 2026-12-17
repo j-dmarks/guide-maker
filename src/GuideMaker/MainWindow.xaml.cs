@@ -46,6 +46,7 @@ public partial class MainWindow : Window
 
         // Once the window is up, so it doesn't slow down starting.
         ContentRendered += async (_, _) => await StartupUpdateCheckAsync();
+        ContentRendered += (_, _) => Task.Run(() => WorkFolders.CleanUp(WorkFolders.KeepClosedFor));
     }
 
     // ---------------- Help and updates ----------------
@@ -238,7 +239,8 @@ public partial class MainWindow : Window
 
     private void LoadGuide(Guide guide)
     {
-        if (_guide is not null) _guide.Steps.CollectionChanged -= Steps_CollectionChanged;
+        var previous = _guide;
+        if (previous is not null) previous.Steps.CollectionChanged -= Steps_CollectionChanged;
         _guide = guide;
         _guide.Steps.CollectionChanged += Steps_CollectionChanged;
         _guide.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Guide.IsDirty)) UpdateTitle(); };
@@ -246,6 +248,7 @@ public partial class MainWindow : Window
         DataContext = _guide;
         UpdateEmptyState();
         UpdateTitle();
+        if (previous is not null && previous != guide) previous.Dispose();
     }
 
     private void Steps_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -1282,6 +1285,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _recorder.Dispose();
+        _guide.Dispose();
         _bar?.Close();
         base.OnClosed(e);
         if (_restartAfterClose) StartNewVersion();

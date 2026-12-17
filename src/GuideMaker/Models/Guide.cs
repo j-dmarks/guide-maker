@@ -159,16 +159,30 @@ public sealed class Step : Observable
     }
 }
 
-public sealed class Guide : Observable
+public sealed class Guide : Observable, IDisposable
 {
     private string _title = "Untitled guide";
     private bool _isDirty;
+    private FileStream? _inUse;
 
     public Guide()
     {
-        WorkFolder = Path.Combine(Path.GetTempPath(), "GuideMaker", Guid.NewGuid().ToString("N"));
+        WorkFolder = Path.Combine(WorkFolders.Root, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(WorkFolder);
+        _inUse = WorkFolders.Claim(WorkFolder);
         Steps.CollectionChanged += (_, _) => { Renumber(); IsDirty = true; };
+    }
+
+    /// <summary>
+    /// Call when the guide is closed or replaced. Lets go of its folder: an empty one is deleted, one with
+    /// screenshots is left for <see cref="WorkFolders.CleanUp"/> (a copied guide may still be pasted from it).
+    /// </summary>
+    public void Dispose()
+    {
+        if (_inUse is null) return;
+        _inUse.Dispose();
+        _inUse = null;
+        WorkFolders.Release(WorkFolder);
     }
 
     public string Title { get => _title; set { if (Set(ref _title, value)) IsDirty = true; } }
