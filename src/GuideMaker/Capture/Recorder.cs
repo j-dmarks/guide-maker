@@ -22,7 +22,10 @@ public sealed class Recorder : IDisposable
         public required Step Step;
         public required ClickButton Button;
         public required int X, Y;
-        public long Time;
+        /// <summary>When the latest press that belongs to this step happened (MousePress.Time).</summary>
+        public uint Time;
+        /// <summary>Presses that went into this step: 2 for a double-click, more for a triple-click or repeats.</summary>
+        public int Presses = 1;
         public bool DoubleClick;
         public bool Done;
         public ElementInfo? Info;
@@ -62,10 +65,14 @@ public sealed class Recorder : IDisposable
     private readonly uint _ownPid = (uint)Environment.ProcessId;
     private RecordedClick? _last;
 
+    /// <summary>Buttons the hook has seen pressed and not yet released (indexed by ClickButton).</summary>
+    private readonly bool[] _held = new bool[3];
+
     public Recorder(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         _hook.MouseDown += OnMouseDown;
+        _hook.MouseUp += b => _held[(int)b] = false;
     }
 
     public Guide? Guide { get; private set; }
@@ -117,6 +124,7 @@ public sealed class Recorder : IDisposable
         RecordedCount = 0;
         IsPaused = false;
         _last = null;
+        Array.Clear(_held);
         _browserByPid.Clear();
         OpenLog();
         _hook.Install();
@@ -126,10 +134,12 @@ public sealed class Recorder : IDisposable
 
     public void Stop()
     {
+        bool wasRecording = IsRecording;
         _hook.Uninstall();
         _hoverTimer?.Dispose();
         _hoverTimer = null;
         IsPaused = false;
+        if (wasRecording) WriteLog($"Recording stopped, {RecordedCount} step{(RecordedCount == 1 ? "" : "s")} added");
         CloseLog();
     }
 
@@ -193,8 +203,12 @@ public sealed class Recorder : IDisposable
     private const int HoldClickMs = 180;
 
     // Runs on the UI thread inside the low-level hook: keep it fast (screenshot only).
-    private void OnMouseDown(ClickButton button, int x, int y)
+    private void OnMouseDown(MousePress press)
     {
+        var (button, x, y) = (press.Button, press.X, press.Y);
+        // A real mouse can't press a button twice without letting go of it in between.
+        bool stillHeld = _held[(int)button];
+        _held[(int)button] = true;
         if (IsPaused || Guide is null) return;
         var clock = Stopwatch.StartNew();
 
@@ -204,6 +218,13 @@ public sealed class Recorder : IDisposable
         if (root == IntPtr.Zero) root = hwnd;
         Native.GetWindowThreadProcessId(root, out uint pid);
         if (pid == _ownPid) return; // clicks on our own windows (e.g. the recording bar) are not steps
+        string sentBy = press.Injected ? " (sent by software)" : "";
+
+        if (stillHeld)
+        {
+            WriteLog($"   {button} pressed at {x},{y} again without being released{sentBy}: ignored");
+            return;
+        }
 
         bool isBrowser = IsBrowser(pid);
         bool chromiumContent = Native.GetClassName(hwnd) == ChromiumContentClass;
@@ -216,20 +237,28 @@ public sealed class Recorder : IDisposable
         }
         var context = new ClickContext(isBrowser, chromiumContent, popupBounds);
 
-        long now = Environment.TickCount64;
-        if (_last is { } last && button == ClickButton.Left && last.Button == ClickButton.Left
-            && now - last.Time <= Native.GetDoubleClickTime()
-            && Math.Abs(last.X - x) <= 4 && Math.Abs(last.Y - y) <= 4)
+        if (_last is { } last && IsRepeat(last, press))
         {
-            // Second half of a double-click: upgrade the previous step instead of adding a new one.
-            last.DoubleClick = true;
-            last.Time = 0;
-            if (last.Done) last.Step.Description = ElementDescriber.Describe(last.Info, last.Button, true, last.AppNameForText);
+            // Pressed again on the same spot straight away: the second half of a double-click, a triple-click,
+            // or presses repeating on their own. They all belong to the step they followed, however many come.
+            uint gap = unchecked(press.Time - last.Time);
+            last.Time = press.Time;
+            last.Presses++;
+            if (button == ClickButton.Left && !last.DoubleClick)
+            {
+                last.DoubleClick = true;
+                if (last.Done) last.Step.Description = ElementDescriber.Describe(last.Info, last.Button, true, last.AppNameForText);
+                WriteLog($"   pressed again {gap} ms later{sentBy}: step {last.Step.Number} is a double-click");
+            }
+            else
+            {
+                WriteLog($"   pressed again {gap} ms later{sentBy}: kept in step {last.Step.Number} ({last.Presses} presses)");
+            }
             return;
         }
 
         WriteLog($"---- step {RecordedCount + 1}: {button} click at {x},{y} in {Native.GetProcessExeName(pid)} " +
-                 $"[{Native.GetClassName(hwnd)}]{(popupBounds is null ? "" : " popup " + popupBounds)}");
+                 $"[{Native.GetClassName(hwnd)}]{(popupBounds is null ? "" : " popup " + popupBounds)}{sentBy}");
 
         // Ask UI Automation what's under the mouse right away, while the app is still in its pre-click state.
         var infoTask = Task.Run(() => ElementDescriber.GetElementAt(x, y, context));
@@ -252,7 +281,7 @@ public sealed class Recorder : IDisposable
 
         var step = new Step { Description = "Capturing...", IsPending = true };
         AddStep(step);
-        var click = new RecordedClick { Step = step, Button = button, X = x, Y = y, Time = now };
+        var click = new RecordedClick { Step = step, Button = button, X = x, Y = y, Time = press.Time };
         _last = click;
         StepCaptured?.Invoke(step);
 
@@ -262,6 +291,16 @@ public sealed class Recorder : IDisposable
         var guide = Guide;
         Task.Run(() => Finish(click, shot, region, pid, guide, infoTask, crop));
     }
+
+    /// <summary>
+    /// True when <paramref name="press"/> is the same button on the same spot within the double-click time of the
+    /// last press that went into <paramref name="last"/>. Times come from Windows, not from when the hook got
+    /// round to them, so a press that waited while the previous screenshot was taken still counts.
+    /// </summary>
+    private static bool IsRepeat(RecordedClick last, MousePress press) =>
+        press.Button == last.Button
+        && unchecked(press.Time - last.Time) <= Native.GetDoubleClickTime()
+        && Math.Abs(last.X - press.X) <= 4 && Math.Abs(last.Y - press.Y) <= 4;
 
     private Native.RECT GetCaptureRegion(Native.POINT pt, IntPtr root)
     {

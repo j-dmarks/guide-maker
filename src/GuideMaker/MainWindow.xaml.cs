@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using GuideMaker.Capture;
 using GuideMaker.Export;
@@ -352,15 +353,65 @@ public partial class MainWindow : Window
             return;
         }
 
+        bool hotKey = RegisterStopHotKey();
         _bar = new RecordingBar();
         _bar.PauseToggled += (_, _) => { _recorder.IsPaused = !_recorder.IsPaused; UpdateBar(); };
         _bar.StopRequested += (_, _) => StopRecording();
+        _bar.Closed += Bar_Closed;
+        _bar.ShowStopShortcut(hotKey ? StopHotKeyText : null);
         _bar.Show();
         UpdateBar();
         if (_settings.MinimizeWhileRecording) WindowState = WindowState.Minimized;
-        SetStatus(_recordingWhere is null
+        SetStatus((_recordingWhere is null
             ? "Recording... every click in another application becomes a step."
-            : $"Recording... every click in another application becomes a step, added {_recordingWhere}.");
+            : $"Recording... every click in another application becomes a step, added {_recordingWhere}.")
+            + (hotKey ? $" Press {StopHotKeyText} to stop." : ""));
+    }
+
+    /// <summary>
+    /// The recording bar was closed some other way than its Stop button (Alt+F4 while it had focus, or Close
+    /// from the taskbar): stop recording too, or it would carry on with nothing on screen to show it.
+    /// </summary>
+    private void Bar_Closed(object? sender, EventArgs e)
+    {
+        if (!ReferenceEquals(sender, _bar)) return; // StopRecording closing it, or an older bar
+        _bar = null;
+        if (_recorder.IsRecording) StopRecording();
+    }
+
+    // A keyboard shortcut that stops recording from any application, while recording.
+    private const int StopHotKeyId = 0x4753;
+    private const uint VK_F10 = 0x79;
+    private const string StopHotKeyText = "Ctrl+Shift+F10";
+    private HwndSource? _hotKeySource;
+
+    /// <summary>Registers the stop shortcut; false if Windows refused (another app already uses it).</summary>
+    private bool RegisterStopHotKey()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return false;
+        if (_hotKeySource is null)
+        {
+            _hotKeySource = HwndSource.FromHwnd(hwnd);
+            _hotKeySource?.AddHook(HotKeyHook);
+        }
+        return Native.RegisterHotKey(hwnd, StopHotKeyId, Native.MOD_CONTROL | Native.MOD_SHIFT | Native.MOD_NOREPEAT, VK_F10);
+    }
+
+    private void UnregisterStopHotKey()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero) Native.UnregisterHotKey(hwnd, StopHotKeyId);
+    }
+
+    private IntPtr HotKeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY && wParam.ToInt32() == StopHotKeyId)
+        {
+            handled = true;
+            if (_recorder.IsRecording) StopRecording();
+        }
+        return IntPtr.Zero;
     }
 
     /// <summary>Where the current recording is adding its steps, when it isn't at the end.</summary>
@@ -379,6 +430,7 @@ public partial class MainWindow : Window
     private void StopRecording()
     {
         _recorder.Stop();
+        UnregisterStopHotKey();
         _bar?.Close();
         _bar = null;
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;

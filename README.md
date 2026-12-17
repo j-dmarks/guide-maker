@@ -61,7 +61,7 @@ them installs the new version and then closes the app.
 
 | Action | How |
 |---|---|
-| Record | **Record** minimizes the app and shows a floating bar (Pause / Stop). Clicks on the bar are ignored. |
+| Record | **Record** minimizes the app and shows a floating bar (Pause / Stop). Clicks on the bar are ignored. **Ctrl+Shift+F10** stops recording from any app (a global hotkey, registered only while recording), and closing the bar (Alt+F4, or from the taskbar) stops it too. |
 | Record into the middle | The **+** button on a card → **Record new steps below** / **above**: the recorder inserts each new step after the previous one, starting there, instead of appending. If the step it last added is deleted while recording, it carries on at the end. The Record button still appends. |
 | Paste screenshots | **Ctrl+V** (when not typing, or when the clipboard holds only a picture) pastes a copied screenshot (`Windows+Shift+S`, Print Screen, "Copy image", picture files copied in File Explorer) as a new step after the selected item, or into the selected step if it has no screenshot. Also **Add → Screenshot**, the **+** menu, and dragging picture files onto a card. Right-click a screenshot to replace (copied screenshot or file), copy or remove it. Text and tips can have a screenshot too. Pictures are saved as PNG at 96 dpi; clipboard bitmaps' alpha is ignored. |
 | Picture position | The picture position button on a card (or the screenshot's right-click menu): **below** the text, or on the **left** or **right** with the text beside it. Saved as `Side` (`Below`, `Left`, `Right`; left out when never chosen). On the card the picture moves into a column beside the text (at most 320 px wide). Emails and web pages use a two-cell table (picture at most 300 px), RTF a table row, PDFs a table row (picture at most 3 in; tips get a third column). PDF text over 1,500 characters stays above its picture, since a row can't break across pages. A handbook still puts small step screenshots beside the text when no position was chosen; choosing **below** stops that. |
@@ -83,7 +83,7 @@ them installs the new version and then closes the app.
 ## How it works
 
 - `Capture/MouseHook.cs` – system-wide low-level mouse hook (`WH_MOUSE_LL`).
-- `Capture/Recorder.cs` – screenshots on mouse-down, detects double-clicks, draws the orange highlight. Steps go at the end, or after the previous new step when recording into the middle.
+- `Capture/Recorder.cs` – screenshots on mouse-down, draws the orange highlight. Presses of the same button on the same spot within the double-click time (by Windows' event times) go into the step before: a double-click, a triple-click, or presses that repeat on their own. A press of a button the hook hasn't seen released is ignored. The log marks presses sent by software. Steps go at the end, or after the previous new step when recording into the middle.
 - `Capture/PastedScreenshots.cs` – reads pasted or dropped pictures (clipboard PNG, bitmap or DIB, or picture files) and saves them as PNGs in the guide's work folder.
 - `Capture/ElementDescriber.cs` – Windows UI Automation finds the control that was clicked (button, menu item, field, tab, link...) and writes the sentence.
   The lookup starts at mouse-down and the click is held for up to 180 ms, so menus, drop-down lists and fields are described as they were *before* the click changed them.

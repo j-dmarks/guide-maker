@@ -15,9 +15,9 @@ Click **Record** and do the task in any program or website. Every click becomes 
 1. Choose what each screenshot shows: **Capture window** (the window you click in, including any menu that's open) or **Capture full screen**.
 2. For websites, leave **Web page only** on. It keeps the browser's tabs, address bar and bookmarks out of the screenshots.
 3. Click **Record**. Guide Maker minimizes, and a small recording bar appears at the top of the screen.
-4. Do the task as you normally would. Each click becomes a step, and a double-click becomes one step.
+4. Do the task as you normally would. Each click becomes a step. A double-click or triple-click becomes one step, and so do quick presses that keep coming on the same spot.
 5. Click **Pause** on the recording bar while you do anything that shouldn't be in the guide, then **Resume** to carry on.
-6. Click **Stop** when you're finished.
+6. Click **Stop** when you're finished, or press `Ctrl+Shift+F10` in any app. Closing the recording bar stops recording too.
 
 > Typing isn't recorded, so passwords and anything else you type never end up in a guide. To tell people what to type, add it to a step's description, or add a step with the **+** button.
 
@@ -141,6 +141,7 @@ Settings are saved for your Windows account, so everyone who uses the same copy 
 | `Ctrl+V` | Paste a screenshot you copied, after the selected step. See [Paste screenshots](#paste). |
 | `Ctrl+B`, `Ctrl+I`, `Ctrl+U` | Bold, italic, underline, while you're editing a step, text or tip |
 | `Delete` | Delete the selected step |
+| `Ctrl+Shift+F10` | Stop recording. Works in any app while you're recording. |
 | `Ctrl+,` | Settings |
 | `F1` | Help |
 

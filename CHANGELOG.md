@@ -3,6 +3,13 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
+## Unreleased
+
+- Stop recording from any app with `Ctrl+Shift+F10`.
+- Fixed: sometimes steps kept being added on their own, all on the spot you'd just clicked. Quick presses on the same spot now go into one step, however many come.
+- Fixed: a triple-click (for example, to select a paragraph) was recorded as two steps. It's one step now.
+- Fixed: closing the recording bar with Alt+F4, or from the taskbar, hid the bar but carried on recording. It stops recording now.
+
 ## 1.2.0
 
 - PDF handbooks: **Export > PDF handbook** makes a PDF like a printed handbook, with a coloured band and the guide's title across the top of each page, a contents page with page numbers (click an entry to go there), numbered steps with small screenshots beside them, and tips in shaded boxes. Choose the colour, and add your logo to the contents page, in Settings under **PDF and export**. The original layout is still there as **Export > PDF step by step**.

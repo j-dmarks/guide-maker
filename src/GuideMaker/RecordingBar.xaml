@@ -29,7 +29,7 @@
                     <TextBlock x:Name="PauseLabel" Text="Pause"/>
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource PrimaryButton}" Click="Stop_Click" Margin="0" Cursor="Hand" MinHeight="30" AutomationProperties.Name="Stop">
+            <Button x:Name="StopButton" Style="{StaticResource PrimaryButton}" Click="Stop_Click" Margin="0" Cursor="Hand" MinHeight="30" AutomationProperties.Name="Stop">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource ButtonGlyph}" Text="&#xE71A;" FontSize="12"/>
                     <TextBlock Text="Stop"/>

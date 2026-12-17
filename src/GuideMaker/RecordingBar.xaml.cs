@@ -36,6 +36,13 @@ public partial class RecordingBar : Window
         SetPulse(!paused);
     }
 
+    /// <summary>Shows the keyboard shortcut that stops recording on the Stop button (null: there isn't one).</summary>
+    public void ShowStopShortcut(string? keys)
+    {
+        StopButton.ToolTip = keys is null ? "Stop recording" : $"Stop recording ({keys}, from any app)";
+        AutomationProperties.SetAcceleratorKey(StopButton, keys ?? "");
+    }
+
     /// <summary>A soft ring that keeps growing out of the red dot while recording.</summary>
     private void SetPulse(bool on)
     {
