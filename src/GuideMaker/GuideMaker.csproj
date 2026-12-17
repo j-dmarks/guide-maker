@@ -12,7 +12,7 @@
     <Product>Guide Maker</Product>
     <!-- The app's version (major.minor.patch). To release: change it here, add a section to CHANGELOG.md,
          commit, then push a tag such as v1.0.1. GitHub builds the exe and publishes the release (see README). -->
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <!-- Only applies to single-file publishes. A compressed exe is about half the size and is read in one
          go at startup, so it opens in ~1.5 s from a network share instead of ~18 s uncompressed. -->
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>

@@ -3,13 +3,13 @@
 Each version's section becomes its release notes on GitHub. It's also what people see under
 "What's new" when Guide Maker offers them the update, so write it for them. Newest first.
 
-## Unreleased
+## 1.2.1
 
 - Stop recording from any app with `Ctrl+Shift+F10`.
 - Fixed: sometimes steps kept being added on their own, all on the spot you'd just clicked. Quick presses on the same spot now go into one step, however many come.
 - Fixed: a triple-click (for example, to select a paragraph) was recorded as two steps. It's one step now.
 - Fixed: closing the recording bar with Alt+F4, or from the taskbar, hid the bar but carried on recording. It stops recording now.
-- Fixed: Guide Maker never deleted the screenshots it keeps in your temp folder while a guide is open, so they piled up. Now a closed guide's are deleted two days later, the next time Guide Maker starts.
+- Fixed: Guide Maker never deleted the screenshots it keeps in your temp folder while a guide is open, so they piled up. Now a closed guide's screenshots are deleted after two days, the next time Guide Maker starts.
 
 ## 1.2.0
 
